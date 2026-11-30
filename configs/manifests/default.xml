@@ -14,7 +14,7 @@
   <project path="prebuilts/vndk/v30" name="platform/prebuilts/vndk/v30" remote="aosp" revision="5f9884aa352825291757dfd6694b874ad8c1805e" clone-depth="1" />
 
   <!-- cawilliamson: vendor_cawilliamson -->
-  <project path="vendor/cawilliamson" name="android_vendor_cawilliamson" remote="trebledroid" revision="main" clone-depth="1" />
+  <project path="vendor/cawilliamson" name="android_vendor_cawilliamson" remote="cawilliamson" revision="main" clone-depth="1" />
 
   <!-- cawilliamson-priv: vendor_cawilliamson_keys -->
   <project path="vendor/cawilliamson_keys" name="android_vendor_cawilliamson_keys" remote="cawilliamson_priv" revision="main" clone-depth="1" />

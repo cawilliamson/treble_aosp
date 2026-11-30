@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="andycgyan" fetch="https://github.com/AndyCGYan" />
+  <remote name="cawilliamson" fetch="https://github.com/cawilliamson" />
+  <remote name="trebledroid" fetch="https://github.com/TrebleDroid/" />
+
+  <!-- andycgyan: qcrilam -->
+  <project path="packages/apps/QcRilAm" name="android_packages_apps_QcRilAm" remote="trebledroid" revision="main" clone-depth="1" />
+
+  <!-- aosp: vndk-v28 -->
+  <project path="prebuilts/vndk/v28" name="platform/prebuilts/vndk/v28" remote="aosp" revision="204f1bad00aaf480ba33233f7b8c2ddaa03155dd" clone-depth="1" />
+
+  <!-- aosp: vndk-v29 -->
+  <project path="prebuilts/vndk/v29" name="platform/prebuilts/vndk/v29" remote="aosp" revision="bef5d37dda9360940964f097d612c8032e140961" clone-depth="1" />
+
+  <!-- aosp: vndk-v30 -->
+  <project path="prebuilts/vndk/v30" name="platform/prebuilts/vndk/v30" remote="aosp" revision="5f9884aa352825291757dfd6694b874ad8c1805e" clone-depth="1" />
+
+  <!-- cawilliamson: vendor_cawilliamson -->
+  <project path="vendor/cawilliamson" name="android_vendor_cawilliamson" remote="trebledroid" revision="main" clone-depth="1" />
+
+  <!-- trebledroid: device_phh_treble -->
+  <project path="device/phh/treble" name="device_phh_treble" remote="trebledroid" revision="android-17.0" clone-depth="1" />
+
+  <!-- trebledroid: treble_app -->
+  <project path="treble_app" name="treble_app" remote="trebledroid" revision="main" clone-depth="1" />
+
+  <!-- trebledroid: vendor_hardware_overlay -->
+  <project path="vendor/hardware_overlay" name="vendor_hardware_overlay" remote="trebledroid" revision="main" clone-depth="1" />
+
+  <!-- trebledroid: vendor_interfaces -->
+  <project path="vendor/interfaces" name="android_vendor_interfaces" remote="trebledroid" revision="android-17.0" clone-depth="1" />
+
+   <!-- trebledroid: vendor_lptools -->
+  <project path="vendor/lptools" name="vendor_lptools" remote="trebledroid" revision="main" clone-depth="1" />
+
+  <!-- trebledroid: vendor_magisk -->
+  <project path="vendor/magisk" name="android_vendor_magisk" remote="trebledroid" revision="main" clone-depth="1" />
+
+  <!-- trebledroid: vendor_vndk-tests -->
+  <project path="vendor/vndk-tests" name="android_vendor_vndk-tests" remote="trebledroid" revision="main" clone-depth="1" />
+</manifest>

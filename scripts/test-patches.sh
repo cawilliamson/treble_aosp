@@ -63,12 +63,7 @@ if [[ "$RESET" -eq 1 ]]; then
   "$SCRIPT_DIR/reset-sources.sh"
 fi
 
-TIERS=(trebledroid rom personal)
-if [[ "$DEBUG" -eq 1 ]]; then
-  TIERS+=(debug-builds)
-else
-  TIERS+=(release-builds)
-fi
+TIERS=(trebledroid)
 
 echo "==> applying tiers: ${TIERS[*]}"
 failed_tier=""

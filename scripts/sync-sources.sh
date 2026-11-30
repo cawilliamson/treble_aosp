@@ -75,8 +75,3 @@ done
 ANDROID_VERSION_TAG=$(grep --max-count=1 "target:" build/release/release_config_map.textproto |
     sed 's/.*"\([^"]*\)".*/\1/')
 echo "$ANDROID_VERSION_TAG" >"${TMP_DIR}/.android_version_tag"
-
-echo ""
-echo "sync complete."
-echo "  android version:       ${ANDROID_VERSION}"
-echo "  android version tag:   ${ANDROID_VERSION_TAG}"

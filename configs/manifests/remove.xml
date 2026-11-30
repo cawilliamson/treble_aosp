@@ -15,20 +15,6 @@
   <!-- device: cuttlefish virtual device -->
   <remove-project name="device/google/cuttlefish_vmm" />
 
-  <!-- device: pixel kernel repos -->
-  <remove-project name="device_google_akita-kernels_6.1" />
-  <remove-project name="device_google_bluejay-kernels_6.1" />
-  <remove-project name="device_google_caimito-kernels_6.1" />
-  <remove-project name="device_google_comet-kernels_6.1" />
-  <remove-project name="device_google_felix-kernels_6.1" />
-  <remove-project name="device_google_laguna-kernels_6.6" />
-  <remove-project name="device_google_lynx-kernels_6.1" />
-  <remove-project name="device_google_pantah-kernels_6.1" />
-  <remove-project name="device_google_raviole-kernels_6.1" />
-  <remove-project name="device_google_shusky-kernels_6.1" />
-  <remove-project name="device_google_tangorpro-kernels_6.1" />
-  <remove-project name="device_google_tegu-kernels_6.1" />
-
   <!-- hardware: device-specific -->
   <remove-project name="platform/hardware/invensense" />
   <remove-project name="platform/hardware/samsung/nfc" />

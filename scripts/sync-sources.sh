@@ -72,16 +72,11 @@ while ! repo sync --force-sync --jobs="${JOBS}" --no-clone-bundle --no-tags; do
     sleep 30
 done
 
-AOSP_TAG=$(grep --max-count=1 "aosp_revision:" .repo/manifests/config.yml | sed "s/.*: *//")
-ANDROID_VERSION=$(echo "$AOSP_TAG" | sed "s/android-//;s/_r.*//")
-echo "$ANDROID_VERSION" >"${TMP_DIR}/.android_version"
-
 ANDROID_VERSION_TAG=$(grep --max-count=1 "target:" build/release/release_config_map.textproto |
     sed 's/.*"\([^"]*\)".*/\1/')
 echo "$ANDROID_VERSION_TAG" >"${TMP_DIR}/.android_version_tag"
 
 echo ""
 echo "sync complete."
-echo "  aosp revision:         ${AOSP_TAG}"
 echo "  android version:       ${ANDROID_VERSION}"
 echo "  android version tag:   ${ANDROID_VERSION_TAG}"

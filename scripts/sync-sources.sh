@@ -7,7 +7,7 @@ TOP_DIR="$(dirname "$SCRIPT_DIR")"
 SRC_DIR="${TOP_DIR}/src"
 TMP_DIR="${TOP_DIR}/tmp"
 CONFIGS_DIR="${TOP_DIR}/configs"
-TAG="android-17.0.0_r1"
+TAG="android-17.0.0_r2"
 
 usage() {
     cat <<EOF

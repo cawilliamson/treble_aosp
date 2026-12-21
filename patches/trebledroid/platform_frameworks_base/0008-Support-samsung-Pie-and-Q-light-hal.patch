@@ -9,17 +9,19 @@ Change-Id: I01f94acd7d0672733e48854d80368f9ac6f861c6
  1 file changed, 2 insertions(+)
 
 diff --git a/services/core/jni/Android.bp b/services/core/jni/Android.bp
-index 2b6629c87..83c7f130a 100644
+index c9c8b3b8c..41d69b6c1 100644
 --- a/services/core/jni/Android.bp
 +++ b/services/core/jni/Android.bp
-@@ -203,6 +203,8 @@ cc_defaults {
-         "attentionmanager_native_aidl-cpp",
+@@ -206,6 +206,8 @@ cc_defaults {
+         "com.android.media.audio-aconfig-cc",
          "server_configurable_flags",
          "service.incremental",
 +        "vendor.samsung.hardware.light@2.0",
 +        "vendor.samsung.hardware.light@3.0",
      ],
-
+ 
      static_libs: [
---
+
+-- 
 2.55.0
+

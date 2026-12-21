@@ -5,53 +5,52 @@ Subject: [PATCH 8/17] Add my own OTA mechanism going over /data (1/2)
 
 Change-Id: I9cacff2d761affa0376b4bb8ca63353a9d95b5de
 ---
- init/selinux.cpp | 64 ++++++++++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 64 insertions(+)
+ init/selinux.cpp | 62 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 62 insertions(+)
 
 diff --git a/init/selinux.cpp b/init/selinux.cpp
-index 4baf9a4..b32b71e 100644
+index f4b589b..97e99b8 100644
 --- a/init/selinux.cpp
 +++ b/init/selinux.cpp
-@@ -59,6 +59,9 @@
+@@ -56,7 +56,9 @@
+ #include <linux/audit.h>
+ #include <linux/netlink.h>
+ #include <stdlib.h>
++#include <strings.h>
  #include <sys/mount.h>
++#include <sys/sysmacros.h>
  #include <sys/wait.h>
  #include <unistd.h>
-+#include <fcntl.h>
-+#include <strings.h>
-+#include <sys/sysmacros.h>
-
- #include <android-base/chrono_utils.h>
- #include <android-base/file.h>
-@@ -76,6 +79,9 @@
+ 
+@@ -73,6 +75,8 @@
+ #include <fs_mgr_overlayfs.h>
+ #include <genfslabelsversion.h>
  #include <libgsi/libgsi.h>
- #include <libsnapshot/snapshot.h>
- #include <selinux/android.h>
-+#include <sys/mount.h>
 +#include <libfiemap/image_manager.h>
 +#include <liblp/partition_opener.h>
-
- #include "block_dev_initializer.h"
- #include "debug_ramdisk.h"
-@@ -84,6 +90,7 @@
+ #include <libsnapshot/snapshot.h>
+ #include <selinux/android.h>
+ 
+@@ -82,6 +86,7 @@
+ #include "reboot_utils.h"
+ #include "second_stage_resources.h"
  #include "snapuserd_transition.h"
- #include "util.h"
- #include "ota_utils.h"
 +#include "switch_root.h"
-
+ #include "util.h"
+ 
  using namespace std::string_literals;
-
-@@ -92,6 +99,7 @@ using android::base::Timer;
+@@ -91,6 +96,7 @@ using android::base::Timer;
  using android::base::unique_fd;
  using android::fs_mgr::AvbHandle;
  using android::snapshot::SnapshotManager;
 +using android::fiemap::IImageManager;
-
+ 
  namespace android {
  namespace init {
-@@ -672,6 +680,60 @@ void LoadSelinuxPolicyMicrodroid() {
+@@ -669,6 +675,60 @@ void LoadSelinuxPolicyMicrodroid() {
      LoadSelinuxPolicy(policy);
  }
-
+ 
 +static void setupPhhOta() {
 +       setenv("PHH_STEP2", (char*)"1", 1);
 +       if(getenv("PHH_OTA")) return;
@@ -67,11 +66,11 @@ index 4baf9a4..b32b71e 100644
 +
 +       std::string imageNameStr = "system_otaphh_"s + slot;
 +
-+       BlockDevInitializer block_dev_init;
++       FirstStageDeviceInitializer block_dev_init;
 +       block_dev_init.InitDeviceMapper();
 +       block_dev_init.InitDevices({"userdata"});
 +
-+       auto images = IImageManager::Open("phh", 0ms);
++       auto images = IImageManager::Open("phh", std::chrono::milliseconds(0));
 +       std::string blockDev;
 +       android::fs_mgr::PartitionOpener opener;
 +       if(!images->MapImageWithDeviceMapper(opener, imageNameStr, &blockDev)) return;
@@ -109,14 +108,16 @@ index 4baf9a4..b32b71e 100644
  // The SELinux setup process is carefully orchestrated around snapuserd. Policy
  // must be loaded off dynamic partitions, and during an OTA, those partitions
  // cannot be read without snapuserd. But, with kernel-privileged snapuserd
-@@ -688,6 +750,8 @@ void LoadSelinuxPolicyMicrodroid() {
+@@ -685,6 +745,8 @@ void LoadSelinuxPolicyMicrodroid() {
  //
  // After this sequence, it is safe to enable enforcing mode and continue booting.
  void LoadSelinuxPolicyAndroid() {
 +    setenv("PHH_STEP1", (char*)"1", 1);
 +    setupPhhOta();
      MountMissingSystemPartitions();
-
+ 
      LOG(INFO) << "Opening SELinux policy";
---
+
+-- 
 2.55.0
+

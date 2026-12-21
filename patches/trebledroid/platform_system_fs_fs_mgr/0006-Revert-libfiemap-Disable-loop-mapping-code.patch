@@ -1,7 +1,7 @@
 From 70f477a8ff961d575c64ba9875b76c50f20c1f9f Mon Sep 17 00:00:00 2001
 From: signoreTNT <71853850+signoreTNT@users.noreply.github.com>
 Date: Wed, 12 Feb 2025 12:41:40 +0100
-Subject: [PATCH 28/28] Revert "libfiemap: Disable loop mapping code."
+Subject: [PATCH 6/7] Revert "libfiemap: Disable loop mapping code."
 
 This reverts commit d7f09657617cd26734729bf8bc24b9a7829a544d.
 ---

@@ -11,16 +11,18 @@ Change-Id: I29384a820a0c07b29d3f11d7039bed40eeaee926
  1 file changed, 1 deletion(-)
 
 diff --git a/target/product/base_system.mk b/target/product/base_system.mk
-index 2b4f37c..602e949 100644
+index adbd7d1..e9926b0 100644
 --- a/target/product/base_system.mk
 +++ b/target/product/base_system.mk
-@@ -219,7 +219,6 @@ PRODUCT_PACKAGES += \
-     libvintf_jni \
+@@ -224,7 +224,6 @@ PRODUCT_PACKAGES += \
      libvulkan \
      libwilhelm \
+     libwrapfd \
 -    llkd \
      llndk_libs \
      lmkd \
      LocalTransport \
---
+
+-- 
 2.55.0
+

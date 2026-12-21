@@ -1,0 +1,38 @@
+From 46d8a14c3ce9a313455d8e3083969a1fe81464cd Mon Sep 17 00:00:00 2001
+From: Pierre-Hugues Husson <phh@phh.me>
+Date: Mon, 16 Jun 2025 16:24:02 -0400
+Subject: [PATCH 2/3] Additional bpf-less handling
+
+Change-Id: I889334a28d8d484cef9d9e8a8e0ea0aa2c0b47ac
+---
+ loader/bpfloader.rs | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/loader/bpfloader.rs b/loader/bpfloader.rs
+index 5f927ca..11696f9 100644
+--- a/loader/bpfloader.rs
++++ b/loader/bpfloader.rs
+@@ -743,7 +743,9 @@ fn libbpf_worker(file_desc: &BpfFileDesc, kvers: u32, is_user: bool) -> Result<(
+ 
+     let is_kernelstats = file_desc.prefix == "kernelstats/";
+     let bpffs_path = "/sys/fs/bpf/".to_owned() + file_desc.prefix;
+-    create_dir(Path::new(&bpffs_path))?;
++    if let Err(e) = create_dir(Path::new(&bpffs_path)) {
++        error!("Failed creating BPF directory {bpffs_path}: {e}");
++    }
+ 
+     for mut map in loaded_file.maps_mut() {
+         let mut desc_found = false;
+@@ -966,7 +968,7 @@ fn main() {
+     info!("Loading legacy BPF progs");
+ 
+     if let Err(e) = create_dir(Path::new("/sys/fs/bpf/vendor")) {
+-        panic!("Error during mkdir /sys/fs/bpf/vendor: {e}");
++        error!("Failed creating BPF directory /sys/fs/bpf/vendor: {e}");
+     };
+ 
+     // SAFETY: Linking in the existing legacy vendor bpfloader functionality.
+
+-- 
+2.43.0
+

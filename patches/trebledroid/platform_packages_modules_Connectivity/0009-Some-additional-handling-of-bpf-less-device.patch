@@ -5,14 +5,14 @@ Subject: [PATCH 9/9] Some additional handling of bpf-less device
 
 Change-Id: I7360ef049fd57d0f27a4579719b7ec05bba971b0
 ---
- service/src/com/android/server/BpfNetMaps.java | 4 +++-
- 1 file changed, 3 insertions(+), 1 deletion(-)
+ service/src/com/android/server/BpfNetMaps.java | 2 ++
+ 1 file changed, 2 insertions(+)
 
 diff --git a/service/src/com/android/server/BpfNetMaps.java b/service/src/com/android/server/BpfNetMaps.java
-index 6f249ec..be3b12b 100644
+index a59261b..73eaa2e 100644
 --- a/service/src/com/android/server/BpfNetMaps.java
 +++ b/service/src/com/android/server/BpfNetMaps.java
-@@ -1790,6 +1790,7 @@ public class BpfNetMaps {
+@@ -1475,6 +1475,7 @@ public class BpfNetMaps {
              final InetAddress address, final int protocol, final int remotePort,
              final boolean isAllowed) {
          throwIfPre25Q2("addLocalNetAccess is not available on pre-B devices");
@@ -20,7 +20,7 @@ index 6f249ec..be3b12b 100644
          if (iface == null) {
              Log.e(TAG, "Null iface, skip addLocalNetAccess for " + address);
              return;
-@@ -1826,6 +1827,7 @@ public class BpfNetMaps {
+@@ -1511,6 +1512,7 @@ public class BpfNetMaps {
      public void removeLocalNetAccess(final int lpmBitlen, @Nullable final String iface,
              final InetAddress address, final int protocol, final int remotePort) {
          throwIfPre25Q2("removeLocalNetAccess is not available on pre-B devices");
@@ -28,14 +28,7 @@ index 6f249ec..be3b12b 100644
          final int ifIndex;
          if (iface == null) {
              ifIndex = 0;
-@@ -2073,7 +2075,7 @@ public class BpfNetMaps {
-         }
 
-         final int appId = UserHandle.getAppId(uid);
--        if (sUidPermissionMap == null) return PERMISSION_INTERNET;
-+        if (sUidPermissionMap == null) return TRAFFIC_PERMISSION_INTERNET;
-         try {
-             // Key of uid permission map is appId
-             // TODO: Rename map name
---
+-- 
 2.55.0
+

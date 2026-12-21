@@ -1,18 +1,73 @@
 From 46d8a14c3ce9a313455d8e3083969a1fe81464cd Mon Sep 17 00:00:00 2001
 From: Pierre-Hugues Husson <phh@phh.me>
 Date: Mon, 16 Jun 2025 16:24:02 -0400
-Subject: [PATCH 2/3] Additional bpf-less handling
+Subject: [PATCH 3/3] Additional bpf-less handling
 
 Change-Id: I889334a28d8d484cef9d9e8a8e0ea0aa2c0b47ac
 ---
- loader/bpfloader.rs | 6 ++++--
- 1 file changed, 4 insertions(+), 2 deletions(-)
+ loader/bpfloader.rs | 26 ++++++++++++++++++--------
+ 1 file changed, 18 insertions(+), 8 deletions(-)
 
 diff --git a/loader/bpfloader.rs b/loader/bpfloader.rs
-index 5f927ca..11696f9 100644
+index e7a3234..00af245 100644
 --- a/loader/bpfloader.rs
 +++ b/loader/bpfloader.rs
-@@ -743,7 +743,9 @@ fn libbpf_worker(file_desc: &BpfFileDesc, kvers: u32, is_user: bool) -> Result<(
+@@ -154,6 +154,7 @@ fn libbpf_print(level: PrintLevel, mut msg: String) {
+     }
+ }
+ 
++#[allow(dead_code)]
+ struct MapDesc {
+     name: &'static str,
+     perms: mode_t,
+@@ -174,6 +175,7 @@ impl MapDesc {
+     }
+ }
+ 
++#[allow(dead_code)]
+ struct ProgDesc {
+     name: &'static str,
+     owner: u32,
+@@ -584,15 +586,21 @@ fn set_skip_loading(
+     file_desc: &BpfFileDesc,
+     kvers: u32,
+ ) -> Result<(), anyhow::Error> {
++    // Skip everything on kernels below 4.9 where eBPF is not usable
++    let skip_all = kvers < kver(4, 9, 0);
++    if skip_all {
++        info!("Kernel < 4.9, skipping all BPF programs and maps");
++    }
++
+     for mut map in open_file.maps_mut() {
+         let name =
+             map.name().to_str().ok_or_else(|| anyhow!("Failed to parse map name into UTF-8"))?;
+         for map_desc in file_desc.maps {
+             if map_desc.name == name {
+-                if kvers < map_desc.min_kver || kvers >= map_desc.max_kver {
++                if skip_all || kvers >= map_desc.max_kver {
+                     info!(
+-                        "skipping map {} min_kver:{:x} max_kver:{:x} kvers:{:x}",
+-                        name, map_desc.min_kver, map_desc.max_kver, kvers
++                        "skipping map {} max_kver:{:x} kvers:{:x}",
++                        name, map_desc.max_kver, kvers
+                     );
+                     map.set_autocreate(false)?;
+                 }
+@@ -606,10 +614,10 @@ fn set_skip_loading(
+             prog.name().to_str().ok_or_else(|| anyhow!("Failed to parse prog name into UTF-8"))?;
+         for prog_desc in file_desc.progs {
+             if prog_desc.name == name {
+-                if kvers < prog_desc.min_kver || kvers >= prog_desc.max_kver {
++                if skip_all || kvers >= prog_desc.max_kver {
+                     info!(
+-                        "skipping program {} min_kver:{:x} max_kver:{:x} kvers:{:x}",
+-                        name, prog_desc.min_kver, prog_desc.max_kver, kvers
++                        "skipping program {} max_kver:{:x} kvers:{:x}",
++                        name, prog_desc.max_kver, kvers
+                     );
+                     prog.set_autoload(false);
+                 }
+@@ -743,7 +751,9 @@ fn libbpf_worker(file_desc: &BpfFileDesc, kvers: u32, is_user: bool) -> Result<(
  
      let is_kernelstats = file_desc.prefix == "kernelstats/";
      let bpffs_path = "/sys/fs/bpf/".to_owned() + file_desc.prefix;
@@ -23,7 +78,7 @@ index 5f927ca..11696f9 100644
  
      for mut map in loaded_file.maps_mut() {
          let mut desc_found = false;
-@@ -966,7 +968,7 @@ fn main() {
+@@ -966,7 +976,7 @@ fn main() {
      info!("Loading legacy BPF progs");
  
      if let Err(e) = create_dir(Path::new("/sys/fs/bpf/vendor")) {
@@ -34,5 +89,5 @@ index 5f927ca..11696f9 100644
      // SAFETY: Linking in the existing legacy vendor bpfloader functionality.
 
 -- 
-2.43.0
+2.55.0
 

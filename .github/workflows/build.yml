@@ -3,11 +3,6 @@ name: Build AOSP GSI
 on:
   workflow_dispatch:
     inputs:
-      debug_build:
-        description: "enable debug patches (verbose logging, open logcat) -- do not ship"
-        required: false
-        type: boolean
-        default: false
       pre_release:
         description: "publish the github release flagged as pre-release"
         required: false
@@ -151,11 +146,6 @@ jobs:
         working-directory: /mnt/src/
         run: |
           ${{ github.workspace }}/patches/apply.sh . trebledroid
-          if [ "${{ github.event.inputs.debug_build || 'false' }}" = "true" ]; then
-            ${{ github.workspace }}/patches/apply.sh . debug-builds
-          else
-            ${{ github.workspace }}/patches/apply.sh . release-builds
-          fi
       - name: Unmount sync data volume
         run: .github/scripts/ebs.sh umount
 
@@ -258,7 +248,7 @@ jobs:
             bash generate.sh
           popd
           . build/envsetup.sh
-          V="user"; [ "${{ github.event.inputs.debug_build || 'false' }}" = "true" ] && V="userdebug"
+          V="user"
           lunch "treble_arm64_bvN-${ANDROID_VERSION_TAG}-${V}"
           make systemimage -j"$(nproc --all)"
           make target-files-package otatools -j"$(nproc --all)"
@@ -349,7 +339,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           . build/envsetup.sh
-          V="user"; [ "${{ github.event.inputs.debug_build || 'false' }}" = "true" ] && V="userdebug"
+          V="user"
           lunch "treble_arm64_bvN-${ANDROID_VERSION_TAG}-${V}"
           bash vendor/cawilliamson/scripts/sign.sh
           rm -fv "${OUT}/system.img"
@@ -411,7 +401,6 @@ jobs:
         name: Compress image and generate zsync and checksums
         run: |
           TAG="${ANDROID_VERSION}-${BUILD_NUMBER}"
-          [ "${{ github.event.inputs.debug_build || 'false' }}" = "true" ] && TAG="${TAG}-debug"
           cd /mnt/src/out
           img="RestlessOS-arm64-ab-${TAG}.img"
           mv -v system.img "${img}"
@@ -452,8 +441,7 @@ jobs:
             REMOTE="build.chrisaw.io:/var/www/build.chrisaw.io/${R}"
             rsync -acvz --mkpath --timeout=120 --partial --partial-dir=.rsync-partial /mnt/src/out/*.img.xz /mnt/src/out/*.sha512sum /mnt/src/out/CHANGELOG.md "${REMOTE}/"
             rsync -acvz --mkpath --timeout=120 --partial --partial-dir=.rsync-partial /mnt/src/out/zsync/ "${REMOTE}/zsync/"
-      - if: github.event.inputs.debug_build != 'true'
-        name: Publish GitHub release
+      - name: Publish GitHub release
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ steps.compress.outputs.version_tag }}

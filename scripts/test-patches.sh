@@ -20,21 +20,15 @@ upstream base before applying, otherwise git am will fail on already-applied
 patches.
 
 options:
-  --debug     apply debug-builds tier instead of release-builds
   --reset     reset src/ to upstream base before applying
   -h, --help  show this help
 EOF
 }
 
-DEBUG=0
 RESET=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-  --debug)
-    DEBUG=1
-    shift
-    ;;
   --reset)
     RESET=1
     shift

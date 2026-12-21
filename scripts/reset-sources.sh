@@ -36,7 +36,7 @@ done
 
 # every repo dir that appears in any patch tier
 projects=$(
-  for tier in trebledroid rom personal release-builds debug-builds; do
+  for tier in trebledroid rom personal; do
     d="${PATCHES_DIR}/${tier}"
     if [[ -d "$d" ]]; then ls "$d"; fi
   done | sort -u

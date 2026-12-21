@@ -1,23 +1,40 @@
 From 6dc3035169030a8562c0b6401050c369c26dc7af Mon Sep 17 00:00:00 2001
 From: Peter Cai <peter@typeblog.net>
 Date: Wed, 16 Dec 2020 13:46:15 +0800
-Subject: [PATCH 17/53] TelephonyManager: bring back getNetworkClass()
+Subject: [PATCH 17/61] TelephonyManager: bring back getNetworkClass()
 
 This partially reverts commit c058cac051ab083dc7fb7ea6aa85699110b2e9bf.
 
 * Needed by Spreadtrum IMS
 ---
- .../android/telephony/TelephonyManager.java   | 58 +++++++++++++++++++
- 1 file changed, 58 insertions(+)
+ core/api/current.txt                               |  5 ++
+ .../java/android/telephony/TelephonyManager.java   | 58 ++++++++++++++++++++++
+ 2 files changed, 63 insertions(+)
 
+diff --git a/core/api/current.txt b/core/api/current.txt
+index e8077772a..f71ba34e9 100644
+--- a/core/api/current.txt
++++ b/core/api/current.txt
+@@ -49650,6 +49650,11 @@ package android.telephony {
+     field public static final int MULTISIM_ALLOWED = 0; // 0x0
+     field public static final int MULTISIM_NOT_SUPPORTED_BY_CARRIER = 2; // 0x2
+     field public static final int MULTISIM_NOT_SUPPORTED_BY_HARDWARE = 1; // 0x1
++    field public static final int NETWORK_CLASS_2_G = 1; // 0x1
++    field public static final int NETWORK_CLASS_3_G = 2; // 0x2
++    field public static final int NETWORK_CLASS_4_G = 3; // 0x3
++    field public static final int NETWORK_CLASS_5_G = 4; // 0x4
++    field public static final int NETWORK_CLASS_UNKNOWN = 0; // 0x0
+     field public static final int NETWORK_SELECTION_MODE_AUTO = 1; // 0x1
+     field public static final int NETWORK_SELECTION_MODE_MANUAL = 2; // 0x2
+     field public static final int NETWORK_SELECTION_MODE_UNKNOWN = 0; // 0x0
 diff --git a/telephony/java/android/telephony/TelephonyManager.java b/telephony/java/android/telephony/TelephonyManager.java
-index 394237288c73..8f7c966da93c 100644
+index 798615a97..c2ae88963 100644
 --- a/telephony/java/android/telephony/TelephonyManager.java
 +++ b/telephony/java/android/telephony/TelephonyManager.java
-@@ -3427,6 +3427,64 @@ public class TelephonyManager {
+@@ -3289,6 +3289,64 @@ public class TelephonyManager {
          }
      }
-
+ 
 +    /**
 +     * Network Class Definitions.
 +     * Do not change this order, it is used for sorting during emergency calling in
@@ -79,6 +96,7 @@ index 394237288c73..8f7c966da93c 100644
      /**
       * Returns a string representation of the radio technology (network type)
       * currently in use on the device.
+
 -- 
 2.52.0
 

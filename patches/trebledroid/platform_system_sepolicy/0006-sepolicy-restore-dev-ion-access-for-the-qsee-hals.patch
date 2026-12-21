@@ -1,0 +1,59 @@
+From 91bc9087542747a2ff5c511dedd166f342305db0 Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Sun, 4 Oct 2026 20:09:57 +0100
+Subject: [PATCH 6/6] sepolicy: restore /dev/ion access for the qsee hals
+
+the upstream ion rules restored by the previous patch only grant these
+hals read access.  legacy keymaster, gatekeeper and fingerprint blobs that
+allocate qsee shared buffers via /dev/ion (observed on msm8998) are
+denied the open in enforcing mode and crash at startup in a loop.
+without keymaster, keystore2 never registers and vold blocks waiting on
+it -- boot stalls at the oem logo before zygote ever starts.  without
+gatekeeper the hal aborts with "Unable to open GateKeeper HAL".
+
+grant the hal_keymaster, hal_gatekeeper and hal_fingerprint attributes
+rw access so vendor-specific domains are covered.
+---
+ private/hal_fingerprint.te | 2 +-
+ private/hal_gatekeeper.te  | 2 +-
+ private/hal_keymaster.te   | 3 ++-
+ 3 files changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/private/hal_fingerprint.te b/private/hal_fingerprint.te
+index 3295cc7..72f0af1 100644
+--- a/private/hal_fingerprint.te
++++ b/private/hal_fingerprint.te
+@@ -8,7 +8,7 @@ hal_attribute_service(hal_fingerprint, hal_fingerprint_service)
+ binder_use(hal_fingerprint_server)
+ 
+ # For memory allocation
+-allow hal_fingerprint ion_device:chr_file r_file_perms;
++allow hal_fingerprint ion_device:chr_file rw_file_perms;
+ 
+ allow { hal_fingerprint -coredomain } fingerprint_vendor_data_file:file { create_file_perms };
+ allow { hal_fingerprint -coredomain } fingerprint_vendor_data_file:dir rw_dir_perms;
+diff --git a/private/hal_gatekeeper.te b/private/hal_gatekeeper.te
+index fc23e64..2cb427b 100644
+--- a/private/hal_gatekeeper.te
++++ b/private/hal_gatekeeper.te
+@@ -6,4 +6,4 @@ binder_call(hal_gatekeeper_server, servicemanager)
+ 
+ # TEE access.
+ allow hal_gatekeeper tee_device:chr_file rw_file_perms;
+-allow hal_gatekeeper ion_device:chr_file r_file_perms;
++allow hal_gatekeeper ion_device:chr_file rw_file_perms;
+diff --git a/private/hal_keymaster.te b/private/hal_keymaster.te
+index 3e164ad..e0849b9 100644
+--- a/private/hal_keymaster.te
++++ b/private/hal_keymaster.te
+@@ -4,4 +4,5 @@ binder_call(hal_keymaster_client, hal_keymaster_server)
+ hal_attribute_hwservice(hal_keymaster, hal_keymaster_hwservice)
+ 
+ allow hal_keymaster tee_device:chr_file rw_file_perms;
+-allow hal_keymaster ion_device:chr_file r_file_perms;
++# legacy qcom keymaster blobs allocate their qsee shared buffers through /dev/ion
++allow hal_keymaster ion_device:chr_file rw_file_perms;
+
+-- 
+2.55.0
+

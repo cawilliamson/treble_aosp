@@ -4,19 +4,19 @@ Date: Wed, 17 Apr 2024 04:49:18 -0400
 Subject: [PATCH 47/53] Don't crash system_server if we fail to parse dynamic udfps position
 
 ---
- .../fingerprint/aidl/FingerprintProvider.java  | 18 +++++++++++-------
- 1 file changed, 11 insertions(+), 7 deletions(-)
+ .../fingerprint/aidl/FingerprintProvider.java        | 20 ++++++++++++--------
+ 1 file changed, 12 insertions(+), 8 deletions(-)
 
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java
-index 5fc5a57bd1ef..b13beef51177 100644
+index 8b9cdb1d5..a3f0d10e3 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java
-@@ -278,14 +278,18 @@ public class FingerprintProvider implements IBinder.DeathRecipient, ServiceProvi
-             android.util.Log.e("PHH-Enroll", " - " + loc.sensorLocationX + ", " + loc.sensorLocationY + ", " +loc.sensorRadius + ", disp =" + loc.display + ", shape " + loc.sensorShape);
-         }
+@@ -265,14 +265,18 @@ public class FingerprintProvider implements IBinder.DeathRecipient, ServiceProvi
          if (prop.sensorLocations.length == 1 && (prop.sensorLocations[0].sensorLocationX == 0
-                 || !android.os.SystemProperties.get("persist.vendor.sys.fp.fod.location.X_Y").isEmpty())) {
--            int[] otherValues = com.android.server.biometrics.AuthService.dynamicUdfpsProps(mContext);
+                 || !android.os.SystemProperties.get(
+                         "persist.vendor.sys.fp.fod.location.X_Y").isEmpty())) {
+-            int[] otherValues = com.android.server.biometrics.AuthService.dynamicUdfpsProps(
+-                    mContext);
 -            if (otherValues.length > 0) {
 -                SensorLocation loc = new SensorLocation();
 -                loc.sensorLocationX = otherValues[0];
@@ -24,7 +24,8 @@ index 5fc5a57bd1ef..b13beef51177 100644
 -                loc.sensorRadius = otherValues[2];
 -                prop.sensorLocations[0] = loc;
 +            try {
-+                int[] otherValues = com.android.server.biometrics.AuthService.dynamicUdfpsProps(mContext);
++                int[] otherValues = com.android.server.biometrics.AuthService.dynamicUdfpsProps(
++                        mContext);
 +                if (otherValues.length > 0) {
 +                    SensorLocation loc = new SensorLocation();
 +                    loc.sensorLocationX = otherValues[0];
@@ -32,10 +33,11 @@ index 5fc5a57bd1ef..b13beef51177 100644
 +                    loc.sensorRadius = otherValues[2];
 +                    prop.sensorLocations[0] = loc;
 +                }
-+            } catch(Throwable t) {
++            } catch (Throwable t) {
 +                android.util.Log.e("PHH-Enroll", "FingerprintProvider dynamicUdfpsProps", t);
              }
          }
+ 
 
 -- 
 2.52.0

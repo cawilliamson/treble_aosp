@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Mon, 28 Sep 2026 08:40:32 +0100
+Subject: [PATCH 5/5] gsi: restore vndk compat symlinks for legacy vendor partitions
+
+pre-q vendor ld.config.txt files hardcode /system/${LIB}/vndk-${VER} and
+vndk-sp-${VER} paths; symlink them to the matching vndk apexes.
+---
+
+ target/product/gsi/Android.bp | 56 ++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 55 insertions(+), 1 deletion(-)
+
+diff --git a/target/product/gsi/Android.bp b/target/product/gsi/Android.bp
+index 7f43d13..37b018d 100644
+--- a/target/product/gsi/Android.bp
++++ b/target/product/gsi/Android.bp
+@@ -81,6 +81,60 @@ gsi_symlinks = [
+     },
+ ]
+ 
++// compat symlinks for legacy vendor partitions: pre-q vendor ld.config.txt files
++// hardcode /system/${LIB}/vndk-${VER} and vndk-sp-${VER} search paths. point them
++// into the matching vndk apex so those paths keep resolving on old devices.
++vndk_compat_symlinks = [
++    {
++        target: "/apex/com.android.vndk.v28/lib",
++        name: "lib/vndk-28",
++    },
++    {
++        target: "/apex/com.android.vndk.v28/lib64",
++        name: "lib64/vndk-28",
++    },
++    {
++        target: "/apex/com.android.vndk.v28/lib",
++        name: "lib/vndk-sp-28",
++    },
++    {
++        target: "/apex/com.android.vndk.v28/lib64",
++        name: "lib64/vndk-sp-28",
++    },
++    {
++        target: "/apex/com.android.vndk.v29/lib",
++        name: "lib/vndk-29",
++    },
++    {
++        target: "/apex/com.android.vndk.v29/lib64",
++        name: "lib64/vndk-29",
++    },
++    {
++        target: "/apex/com.android.vndk.v29/lib",
++        name: "lib/vndk-sp-29",
++    },
++    {
++        target: "/apex/com.android.vndk.v29/lib64",
++        name: "lib64/vndk-sp-29",
++    },
++    {
++        target: "/apex/com.android.vndk.v30/lib",
++        name: "lib/vndk-30",
++    },
++    {
++        target: "/apex/com.android.vndk.v30/lib64",
++        name: "lib64/vndk-30",
++    },
++    {
++        target: "/apex/com.android.vndk.v30/lib",
++        name: "lib/vndk-sp-30",
++    },
++    {
++        target: "/apex/com.android.vndk.v30/lib64",
++        name: "lib64/vndk-sp-30",
++    },
++]
++
+ // Inherits gsi_<partition>.mk -> media_<partition>.mk
+ android_filesystem_defaults {
+     name: "android_gsi_defaults",
+@@ -89,7 +143,7 @@ android_filesystem_defaults {
+         "system_ext_image_defaults",
+         "product_image_defaults",
+     ],
+-    symlinks: gsi_symlinks,
++    symlinks: gsi_symlinks + vndk_compat_symlinks,
+     dirs: ["cache"],
+     deps: [
+         ///////////////////////////////////////////
+
+-- 
+2.55.0
+

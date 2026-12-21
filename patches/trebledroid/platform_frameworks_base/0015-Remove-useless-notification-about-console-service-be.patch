@@ -4,38 +4,49 @@ Date: Fri, 11 Dec 2020 14:41:09 +0100
 Subject: [PATCH 15/53] Remove useless notification about "console" service being running
 
 ---
- .../server/am/ActivityManagerService.java      | 18 ++----------------
- 1 file changed, 2 insertions(+), 16 deletions(-)
+ .../android/server/am/ActivityManagerService.java  | 28 +---------------------
+ 1 file changed, 1 insertion(+), 27 deletions(-)
 
 diff --git a/services/core/java/com/android/server/am/ActivityManagerService.java b/services/core/java/com/android/server/am/ActivityManagerService.java
-index a93de2fcd..9225bc79b 100644
+index a80b091ee..82eb75d83 100644
 --- a/services/core/java/com/android/server/am/ActivityManagerService.java
 +++ b/services/core/java/com/android/server/am/ActivityManagerService.java
-@@ -5373,22 +5373,8 @@ public class ActivityManagerService extends IActivityManager.Stub
+@@ -6457,33 +6457,7 @@ public class ActivityManagerService extends IActivityManager.Stub
      }
-
-     private static boolean isUartEnabled() {
--        // console=null should be set in the kernel cmdline when UART is off
--        final String console_string = "console=null";
--        boolean isEnabled = false;
--        try (Scanner sc = new Scanner(new FileInputStream("/proc/cmdline"))) {
--            StringBuilder scOutput = new StringBuilder();
--            while (sc.hasNextLine()){
--                scOutput.append(sc.nextLine());
--            }
--            isEnabled = !scOutput.toString().contains(console_string);
--        } catch (IOException ignored) {}
--        // This check will only work on userdebug and eng builds due
--        // to the console service not being present on user builds.
--        if (SystemProperties.get("init.svc.console").equals("running")) {
--            isEnabled = true;
+ 
+     private void showConsoleNotificationIfActive() {
+-        if (!SystemProperties.get("init.svc.console").equals("running")) {
+-            return;
 -        }
--        return isEnabled;
+-        String title = mContext
+-                .getString(com.android.internal.R.string.console_running_notification_title);
+-        String message = mContext
+-                .getString(com.android.internal.R.string.console_running_notification_message);
+-        Notification notification =
+-                new Notification.Builder(mContext, SystemNotificationChannels.DEVELOPER)
+-                        .setSmallIcon(com.android.internal.R.drawable.stat_sys_adb)
+-                        .setWhen(0)
+-                        .setOngoing(true)
+-                        .setTicker(title)
+-                        .setDefaults(0)  // please be quiet
+-                        .setColor(mContext.getColor(
+-                                com.android.internal.R.color
+-                                        .system_notification_accent_color))
+-                        .setContentTitle(title)
+-                        .setContentText(message)
+-                        .setVisibility(Notification.VISIBILITY_PUBLIC)
+-                        .build();
+-
+-        NotificationManager notificationManager =
+-                mContext.getSystemService(NotificationManager.class);
+-        notificationManager.notifyAsUser(
+-                null, SystemMessage.NOTE_SERIAL_CONSOLE_ENABLED, notification, UserHandle.ALL);
+-
 +        // Disabled for TrebleDroid - GSIs don't need this notification
-+        return false;
      }
+ 
+     private void showMteOverrideNotificationIfActive() {
 
-     private static boolean isPrototypeDevice() {
 -- 
 2.52.0
 

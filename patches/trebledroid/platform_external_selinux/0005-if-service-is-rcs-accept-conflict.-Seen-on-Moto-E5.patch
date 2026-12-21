@@ -9,13 +9,13 @@ Change-Id: I0cc2d0fad83f403f2b5d7458039b1564ce5ed9dd
  1 file changed, 12 insertions(+), 2 deletions(-)
 
 diff --git a/libselinux/src/label_backends_android.c b/libselinux/src/label_backends_android.c
-index 13354cde..a28ac118 100644
+index 9f528b7..0f4c73f 100644
 --- a/libselinux/src/label_backends_android.c
 +++ b/libselinux/src/label_backends_android.c
-@@ -62,14 +62,24 @@ static int nodups_specs(struct saved_data *data)
- 					    curr_spec->property_key)) {
+@@ -63,14 +63,24 @@ static int nodups_specs(struct saved_data *data)
+ 				    curr_spec->property_key)) {
  				if (strcmp(spec_arr[jj].lr.ctx_raw,
- 						    curr_spec->lr.ctx_raw)) {
+ 					   curr_spec->lr.ctx_raw)) {
 -					rc = -1;
 -					errno = EINVAL;
  					selinux_log
@@ -29,16 +29,17 @@ index 13354cde..a28ac118 100644
 +					 * This issue has been found on Moto E5
 +					 * E SELinux : Multiple different specifications for rcs  (u:object_r:radio_service:s0 and u:object_r:mot_rcs_service:s0).
 +					 */
-+					if(!strcmp(curr_spec->property_key, "rcs"))
++					if (!strcmp(curr_spec->property_key, "rcs"))
 +						ignore = 1;
 +
-+					if(!ignore) {
++					if (!ignore) {
 +						rc = -1;
 +						errno = EINVAL;
 +					}
  				} else {
  					selinux_log
  						(SELINUX_WARNING,
+
 -- 
 2.52.0
 

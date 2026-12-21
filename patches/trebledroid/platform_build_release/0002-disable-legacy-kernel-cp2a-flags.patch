@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Mon, 28 Sep 2026 09:16:30 +0100
+Subject: [PATCH 2/2] disable legacy-kernel-hostile cp2a release flags
+
+disable mount_before_data and early AVF VM bootstrap for GSI: apexd
+data-mount and early-vm bootstrap crash on legacy vendor kernels.
+---
+
+ .../com.android.apex.flags/mount_before_data_flag_values.textproto    | 2 +-
+ flag_values/cp2a/RELEASE_AVF_ENABLE_EARLY_VM.textproto                | 4 ++++
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/aconfig/cp2a/com.android.apex.flags/mount_before_data_flag_values.textproto b/aconfig/cp2a/com.android.apex.flags/mount_before_data_flag_values.textproto
+index 56f7709f..8d990f5d 100644
+--- a/aconfig/cp2a/com.android.apex.flags/mount_before_data_flag_values.textproto
++++ b/aconfig/cp2a/com.android.apex.flags/mount_before_data_flag_values.textproto
+@@ -1,6 +1,6 @@
+ flag_value {
+   package: "com.android.apex.flags"
+   name: "mount_before_data"
+-  state: ENABLED
++  state: DISABLED
+   permission: READ_ONLY
+ }
+diff --git a/flag_values/cp2a/RELEASE_AVF_ENABLE_EARLY_VM.textproto b/flag_values/cp2a/RELEASE_AVF_ENABLE_EARLY_VM.textproto
+new file mode 100644
+index 00000000..be4e2095
+--- /dev/null
++++ b/flag_values/cp2a/RELEASE_AVF_ENABLE_EARLY_VM.textproto
+@@ -0,0 +1,4 @@
++name: "RELEASE_AVF_ENABLE_EARLY_VM"
++value {
++  bool_value: false
++}
+
+-- 
+2.55.0
+

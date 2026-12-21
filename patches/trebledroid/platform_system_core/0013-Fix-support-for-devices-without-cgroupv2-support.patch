@@ -12,25 +12,26 @@ devices without cgroupv2 simply won't freeze processes at all
  1 file changed, 3 insertions(+)
 
 diff --git a/init/service.cpp b/init/service.cpp
-index 56300205d..05070ca6b 100644
+index 49d35db..96ea285 100644
 --- a/init/service.cpp
 +++ b/init/service.cpp
-@@ -725,12 +725,15 @@ Result<void> Service::Start() {
+@@ -736,12 +736,15 @@ Result<void> Service::Start() {
                           limit_percent_ != -1 || !limit_property_.empty();
          errno = -createProcessGroup(uid(), pid_, use_memcg);
          if (errno != 0) {
 +            PLOG(ERROR) << "createProcessGroup(" << uid() << ", " << pid_ <<  ") failed for service '" << name_ << "'";
 +#if 0
              Result<void> result = cgroups_activated.Write(kActivatingCgroupsFailed);
-             if (!result.ok()) {
+             if (!result.has_value()) {
                  return Error() << "Sending notification failed: " << result.error();
              }
              return Error() << "createProcessGroup(" << uid() << ", " << pid_ << ", " << use_memcg
                             << ") failed for service '" << name_ << "': " << strerror(errno);
 +#endif
          }
-
+ 
          // When the blkio controller is mounted in the v1 hierarchy, NormalIoPriority is
+
 -- 
 2.52.0
 

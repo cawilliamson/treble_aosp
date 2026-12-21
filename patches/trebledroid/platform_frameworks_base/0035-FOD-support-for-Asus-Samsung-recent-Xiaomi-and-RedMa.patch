@@ -26,32 +26,32 @@ AuthService: HIDL and AIDL fingerprint services are mutually exclusive
 Co-authored-by: Peter Cai <peter@typeblog.net>
 Change-Id: I7af81218276c60afbfea6dac702c7bcd584f397a
 ---
- packages/SystemUI/Android.bp                  |   4 +
- .../systemui/biometrics/UdfpsController.java  |  78 ++++-
- services/core/Android.bp                      |   5 +
- .../server/biometrics/AuthService.java        | 304 +++++++++++++++++-
- .../fingerprint/aidl/FingerprintProvider.java |  24 ++
- 5 files changed, 404 insertions(+), 11 deletions(-)
+ packages/SystemUI/Android.bp                       |   4 +
+ .../src/main/controller/PhoneUdfpsController.java  |  76 +++++
+ services/core/Android.bp                           |   5 +
+ .../com/android/server/biometrics/AuthService.java | 319 ++++++++++++++++++++-
+ .../fingerprint/aidl/FingerprintProvider.java      |  30 ++
+ 5 files changed, 424 insertions(+), 10 deletions(-)
 
 diff --git a/packages/SystemUI/Android.bp b/packages/SystemUI/Android.bp
-index 60943cd27..8ed6a71cc 100644
+index 6a43c86ae..bc4964938 100644
 --- a/packages/SystemUI/Android.bp
 +++ b/packages/SystemUI/Android.bp
-@@ -575,6 +575,10 @@ android_library {
-         "SurfaceEffectsComposeLib",
+@@ -683,6 +683,10 @@ android_library {
+         "tracinglib-platform",
          "uilatencystats_flags_core_java_lib",
-         "personalcontext_ace_visualizer",
+         "usertypelib",
 +        "vendor.goodix.hardware.biometrics.fingerprint-V2.1-java",
-+        "vendor.xiaomi.hw.touchfeature-V1.0-java",
-+        "vendor.xiaomi.hardware.fingerprintextension-V1.0-java",
 +        "vendor.nubia.ifaa-V1.0-java",
-     ],
-     enable_ksp: true,
-     annotation_processor_flags: [
-diff --git a/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsController.java b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsController.java
-index 988021e82..498d31240 100644
---- a/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsController.java
-+++ b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsController.java
++        "vendor.xiaomi.hardware.fingerprintextension-V1.0-java",
++        "vendor.xiaomi.hw.touchfeature-V1.0-java",
+         "view_capture",
+         "wifi_aconfig_flags_lib",
+         "wm_shell_protolog-groups",
+diff --git a/packages/SystemUI/pods/auth/biometrics/fingerprint/udfps/src/main/controller/PhoneUdfpsController.java b/packages/SystemUI/pods/auth/biometrics/fingerprint/udfps/src/main/controller/PhoneUdfpsController.java
+index 41da74d42..e4c3df960 100644
+--- a/packages/SystemUI/pods/auth/biometrics/fingerprint/udfps/src/main/controller/PhoneUdfpsController.java
++++ b/packages/SystemUI/pods/auth/biometrics/fingerprint/udfps/src/main/controller/PhoneUdfpsController.java
 @@ -38,6 +38,7 @@ import android.graphics.Rect;
  import android.hardware.biometrics.BiometricFingerprintConstants;
  import android.hardware.biometrics.BiometricPrompt;
@@ -60,40 +60,37 @@ index 988021e82..498d31240 100644
  import android.hardware.display.DisplayManager;
  import android.hardware.fingerprint.FingerprintManager;
  import android.hardware.fingerprint.FingerprintSensorProperties;
-@@ -51,6 +52,7 @@ import android.os.Handler;
+@@ -50,6 +51,7 @@ import android.os.CancellationSignal;
+ import android.os.Handler;
  import android.os.Looper;
  import android.os.PowerManager;
- import android.os.Trace;
 +import android.os.SystemProperties;
+ import android.os.Trace;
  import android.os.VibrationAttributes;
  import android.os.VibrationEffect;
- import android.provider.Settings;
-@@ -127,8 +129,12 @@ import java.util.ArrayList;
- import java.util.HashSet;
- import java.util.Set;
- import java.util.concurrent.Executor;
-+import java.io.File;
-+import java.io.FileWriter;
-+import java.io.IOException;
-
+@@ -135,6 +137,8 @@ import java.util.concurrent.Executor;
+ 
  import javax.inject.Inject;
+ 
 +import vendor.nubia.ifaa.V1_0.IIfaa;
-
++
  /**
   * Shows and hides the under-display fingerprint sensor (UDFPS) overlay, handles UDFPS touch events,
-@@ -189,6 +195,8 @@ public class UdfpsController implements DozeReceiver, Dumpable {
-     @NonNull private final CoroutineScope mScope;
-     @NonNull private final InputManager mInputManager;
-     @NonNull private final SelectedUserInteractor mSelectedUserInteractor;
-+    @NonNull private final ColorDisplayManager mColorDisplayManager;
+  * and toggles the UDFPS display mode.
+@@ -227,6 +231,9 @@ public class PhoneUdfpsController implements UdfpsController {
+     @NonNull
+     private final SelectedUserInteractor mSelectedUserInteractor;
+     @NonNull
++    private final ColorDisplayManager mColorDisplayManager;
 +    private boolean mIgnoreExtraDim;
-     @NonNull private final MSDLPlayer mMsdlPlayer;
-     private final Lazy<SceneInteractor> mSceneInteractorLazy;
-     private final boolean mIgnoreRefreshRate;
-@@ -287,6 +295,47 @@ public class UdfpsController implements DozeReceiver, Dumpable {
-                 public void onViewDetachedFromWindow(@NonNull View v) {}
-             };
-
++    @NonNull
+     private final MSDLPlayer mMsdlPlayer;
+     private final Lazy<LegacySceneInteractor> mLegacySceneInteractorLazy;
+     // TODO: b/505275270 - Use this handler to move UDFPS window ops off the main thread.
+@@ -310,6 +317,48 @@ public class PhoneUdfpsController implements UdfpsController {
+ 
+ 
+ 
 +    // Nubia 6 series fingerprint control command
 +    // cmd = 13 -> finger down
 +    // cmd = 14 -> after UI ready
@@ -118,7 +115,8 @@ index 988021e82..498d31240 100644
 +                Log.d(TAG, "processCmd: no iIfaaDaemon!");
 +                return null;
 +            }
-+            ArrayList<Byte> resultList = iIfaaDaemon.processCmd(cmd, param1, param2, sendList, length);
++            ArrayList<Byte> resultList = iIfaaDaemon.processCmd(cmd, param1, param2, sendList,
++                    length);
 +            int n = resultList.size();
 +            Log.d(TAG, "FingerprintService result length n = " + n);
 +            if (n == 0) {
@@ -133,33 +131,31 @@ index 988021e82..498d31240 100644
 +            e.printStackTrace();
 +            return null;
 +        }
-+    };
++    }
 +
      @Override
      public void dump(@NonNull PrintWriter pw, @NonNull String[] args) {
          final int touchConfigId = mContext.getResources().getInteger(
-@@ -723,7 +772,8 @@ public class UdfpsController implements DozeReceiver, Dumpable {
-             UserActivityNotifier userActivityNotifier,
+@@ -750,6 +799,7 @@ public class PhoneUdfpsController implements UdfpsController {
              Lazy<WakefulnessLifecycle> wakefulnessLifecycle,
              MSDLPlayer msdlPlayer,
--            Lazy<SceneInteractor> sceneInteractorLazy) {
-+            Lazy<SceneInteractor> sceneInteractorLazy,
-+            @NonNull ColorDisplayManager colorDisplayManager) {
+             Lazy<LegacySceneInteractor> sceneInteractorLazy,
++            @NonNull ColorDisplayManager colorDisplayManager,
+             @UdfpsUiThread Handler udfpsUiHandler) {
          mContext = context;
          mExecution = execution;
-         mVibrator = vibrator;
-@@ -769,6 +819,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
-         mInputManager = inputManager;
+@@ -797,6 +847,7 @@ public class PhoneUdfpsController implements UdfpsController {
          mSelectedUserInteractor = selectedUserInteractor;
          mKeyguardTransitionInteractor = keyguardTransitionInteractor;
+ 
 +        mColorDisplayManager = colorDisplayManager;
-
          mTouchProcessor = singlePointerTouchProcessor;
          mSessionTracker = sessionTracker;
-@@ -849,6 +900,10 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+         mDeviceEntryUdfpsTouchOverlayViewModel = deviceEntryUdfpsTouchOverlayViewModel;
+@@ -878,6 +929,10 @@ public class PhoneUdfpsController implements UdfpsController {
              return;
          }
-
+ 
 +        mIgnoreExtraDim = mColorDisplayManager.isReduceBrightColorsActivated();
 +        if (mIgnoreExtraDim) {
 +            Log.d(TAG, "Current extra dim state (showUdfpsOverlay): " + mIgnoreExtraDim);
@@ -167,7 +163,7 @@ index 988021e82..498d31240 100644
          mOverlay = overlay;
          final int requestReason = overlay.getRequestReason();
          if (requestReason == REASON_AUTH_KEYGUARD
-@@ -1086,6 +1141,10 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+@@ -1143,6 +1198,10 @@ public class PhoneUdfpsController implements UdfpsController {
              return;
          }
          if (isOptical()) {
@@ -178,11 +174,11 @@ index 988021e82..498d31240 100644
              mLatencyTracker.onActionStart(ACTION_UDFPS_ILLUMINATE);
          }
          // Refresh screen timeout and boost process priority if possible.
-@@ -1116,11 +1175,19 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+@@ -1173,11 +1232,19 @@ public class PhoneUdfpsController implements UdfpsController {
              }
          }
-
-+        if(SystemProperties.get("ro.vendor.build.fingerprint").contains("nubia/NX669")) {
+ 
++        if (SystemProperties.get("ro.vendor.build.fingerprint").contains("nubia/NX669")) {
 +            processCmd(13, 0, 0, new byte[0], 0);
 +        }
 +
@@ -192,13 +188,13 @@ index 988021e82..498d31240 100644
              }
          }
 +
-+        if(SystemProperties.get("ro.vendor.build.fingerprint").contains("nubia/NX669")) {
++        if (SystemProperties.get("ro.vendor.build.fingerprint").contains("nubia/NX669")) {
 +            processCmd(14, 0, 0, new byte[0], 0);
 +        }
      }
-
-     private void onFingerUp(long requestId, @NonNull View view) {
-@@ -1154,6 +1221,11 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+ 
+     private void onFingerUp(long requestId) {
+@@ -1209,6 +1276,11 @@ public class PhoneUdfpsController implements UdfpsController {
          mActivePointerId = MotionEvent.INVALID_POINTER_ID;
          mAcquiredReceived = false;
          if (mOnFingerDown) {
@@ -210,67 +206,98 @@ index 988021e82..498d31240 100644
              mFingerprintManager.onPointerUp(requestId, mSensorProps.sensorId, pointerId, x,
                      y, minor, major, orientation, time, gestureStart, isAod);
              if (isOptical()) {
-@@ -1161,6 +1233,10 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+@@ -1216,6 +1288,10 @@ public class PhoneUdfpsController implements UdfpsController {
                      cb.onFingerUp();
                  }
              }
 +
-+            if(SystemProperties.get("ro.vendor.build.fingerprint").contains("nubia/NX669")) {
++            if (SystemProperties.get("ro.vendor.build.fingerprint").contains("nubia/NX669")) {
 +                processCmd(15, 0, 0, new byte[0], 0);
 +            }
          }
          mOnFingerDown = false;
-         unconfigureDisplay(view);
+         unconfigureDisplay();
 diff --git a/services/core/Android.bp b/services/core/Android.bp
-index 0e1ad70d3..ddc82acf4 100644
+index f99488fb7..87c5cc814 100644
 --- a/services/core/Android.bp
 +++ b/services/core/Android.bp
-@@ -277,6 +277,11 @@ java_library_static {
+@@ -383,8 +383,13 @@ java_library_static {
+         "android.adpf.sessionmanager_aidl-java",
+         "clipboard_flags_lib",
          // HIDL
-         "vendor.mediatek.hardware.mtkpower-V1.1-java",
-         "vendor.samsung.hardware.sysinput-V1.2-java",
 +        "vendor.goodix.hardware.biometrics.fingerprint-V2.1-java",
-+        "vendor.samsung.hardware.biometrics.fingerprint-V3.0-java",
+         "vendor.mediatek.hardware.mtkpower-V1.1-java",
 +        "vendor.oplus.hardware.biometrics.fingerprint-V2.1-java",
 +        "vendor.oppo.hardware.biometrics.fingerprint-V2.1-java",
++        "vendor.samsung.hardware.biometrics.fingerprint-V3.0-java",
+         "vendor.samsung.hardware.sysinput-V1.2-java",
 +        "vendor.xiaomi.hardware.fingerprintextension-V1.0-java",
-         "aconfig_adbdauth_flags_java_lib",
          "AvfBuildFlags",
          "textclassifier_flags_lib",
+         "lights_flags_lib",
 diff --git a/services/core/java/com/android/server/biometrics/AuthService.java b/services/core/java/com/android/server/biometrics/AuthService.java
-index c25a9d6c1..3303ad6ff 100644
+index c6e936f50..86f863089 100644
 --- a/services/core/java/com/android/server/biometrics/AuthService.java
 +++ b/services/core/java/com/android/server/biometrics/AuthService.java
-@@ -86,6 +86,25 @@ import java.util.Arrays;
- import java.util.List;
- import java.util.stream.Collectors;
-
-+import android.hardware.display.DisplayManager;
-+
+@@ -37,6 +37,7 @@ import android.annotation.NonNull;
+ import android.app.AppOpsManager;
+ import android.content.Context;
+ import android.content.pm.PackageManager;
 +import android.graphics.Point;
+ import android.hardware.biometrics.AuthenticationStateListener;
+ import android.hardware.biometrics.BiometricAuthenticator;
+ import android.hardware.biometrics.BiometricEnrollmentStatus;
+@@ -56,6 +57,7 @@ import android.hardware.biometrics.PromptInfo;
+ import android.hardware.biometrics.SensorLocationInternal;
+ import android.hardware.biometrics.SensorPropertiesInternal;
+ import android.hardware.biometrics.StrongSensorStrengthInternal;
++import android.hardware.display.DisplayManager;
+ import android.hardware.face.FaceSensorConfigurations;
+ import android.hardware.face.FaceSensorProperties;
+ import android.hardware.face.FaceSensorPropertiesInternal;
+@@ -68,12 +70,15 @@ import android.hardware.iris.IIrisService;
+ import android.os.Binder;
+ import android.os.Build;
+ import android.os.Bundle;
++import android.os.FileObserver;
+ import android.os.IBinder;
+ import android.os.RemoteException;
+ import android.os.ServiceManager;
+ import android.os.SystemProperties;
+ import android.os.UserHandle;
+ import android.provider.Settings;
 +import android.text.TextUtils;
 +import android.util.DisplayMetrics;
+ import android.util.Slog;
+ import android.view.SurfaceControlViewHost;
+ 
+@@ -84,6 +89,10 @@ import com.android.server.SystemService;
+ import com.android.server.biometrics.sensors.face.FaceService;
+ import com.android.server.biometrics.sensors.fingerprint.FingerprintService;
+ 
 +import java.io.BufferedReader;
 +import java.io.File;
 +import java.io.FileReader;
 +import java.io.PrintWriter;
-+
-+import android.os.FileObserver;
-+import android.os.Build;
-+
-+import vendor.samsung.hardware.biometrics.fingerprint.V3_0.ISehBiometricsFingerprint;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+ import java.util.HashMap;
+@@ -91,6 +100,11 @@ import java.util.List;
+ import java.util.Map;
+ import java.util.stream.Collectors;
+ 
 +import vendor.goodix.hardware.biometrics.fingerprint.V2_1.IGoodixFingerprintDaemon;
++import vendor.samsung.hardware.biometrics.fingerprint.V3_0.ISehBiometricsFingerprint;
 +import vendor.samsung.hardware.sysinput.V1_0.ISehSysInputDev;
-+
 +import vendor.xiaomi.hardware.fingerprintextension.V1_0.IXiaomiFingerprint;
 +
  /**
   * System service that provides an interface for authenticating with biometrics and
   * PIN/pattern/password to BiometricPrompt and lock screen.
-@@ -104,6 +123,11 @@ public class AuthService extends SystemService {
+@@ -110,6 +124,11 @@ public class AuthService extends SystemService {
      @VisibleForTesting
      final IAuthService.Stub mImpl;
-
+ 
 +    private FileObserver fodFileObserver = null;
 +    private static ISehBiometricsFingerprint mSamsungFingerprint = null;
 +
@@ -279,7 +306,7 @@ index c25a9d6c1..3303ad6ff 100644
      /**
       * Class for injecting dependencies into AuthService.
       * TODO(b/141025588): Replace with a dependency injection framework (e.g. Guice, Dagger).
-@@ -938,11 +962,11 @@ public class AuthService extends SystemService {
+@@ -1096,11 +1115,11 @@ public class AuthService extends SystemService {
              final int firstApiLevel = SystemProperties.getInt(SYSPROP_FIRST_API_LEVEL, 0);
              final int apiLevel = SystemProperties.getInt(SYSPROP_API_LEVEL, firstApiLevel);
              String[] configStrings = mInjector.getConfiguration(getContext());
@@ -293,47 +320,50 @@ index c25a9d6c1..3303ad6ff 100644
                  configStrings = generateRSdkCompatibleConfiguration();
              }
              hidlConfigs = new SensorConfig[configStrings.length];
-@@ -955,6 +979,102 @@ public class AuthService extends SystemService {
-
+@@ -1113,6 +1132,111 @@ public class AuthService extends SystemService {
+ 
          registerAuthenticators();
          mInjector.publishBinderService(this, mImpl);
 +        try {
 +            mSamsungFingerprint = ISehBiometricsFingerprint.getService();
 +            android.util.Log.e("PHH", "Got samsung fingerprint HAL");
-+        } catch(Exception e) {
++        } catch (Exception e) {
 +            android.util.Log.e("PHH", "Failed getting Samsung fingerprint HAL", e);
 +        }
 +        try {
 +            mXiaomiFingerprint = IXiaomiFingerprint.getService();
 +            android.util.Log.e("PHH", "Got xiaomi fingerprint HAL");
-+        } catch(Exception e) {
++        } catch (Exception e) {
 +            android.util.Log.e("PHH", "Failed getting xiaomi fingerprint HAL", e);
 +        }
-+        if(samsungHasCmd("fod_enable") && mSamsungFingerprint != null) {
++        if (samsungHasCmd("fod_enable") && mSamsungFingerprint != null) {
 +            samsungCmd("fod_enable,1,1,0");
 +            String actualMaskBrightnessPath = "/sys/class/lcd/panel/actual_mask_brightness";
-+            android.util.Log.e("PHH-Enroll", "Reading actual brightness file gives " + readFile(actualMaskBrightnessPath));
++            android.util.Log.e("PHH-Enroll", "Reading actual brightness file gives "
++                    + readFile(actualMaskBrightnessPath));
 +            fodFileObserver = new FileObserver(actualMaskBrightnessPath, FileObserver.MODIFY) {
 +                @Override
 +                public void onEvent(int event, String path) {
 +                    String actualMask = readFile(actualMaskBrightnessPath);
 +                    try {
 +                        mSamsungFingerprint = ISehBiometricsFingerprint.getService();
-+                    } catch(Exception e) {}
++                    } catch (Exception e) {}
 +                    Slog.d("PHH-Enroll", "New actual mask brightness is " + actualMask);
 +                    try {
 +                        int eventReq = 0;
-+                        if("0".equals(actualMask)) {
-+                            eventReq = 1; //released
++                        if ("0".equals(actualMask)) {
++                            eventReq = 1; // released
 +                        } else {
-+                            eventReq = 2; //pressed
++                            eventReq = 2; // pressed
 +                        }
-+                        if(mSamsungFingerprint != null) {
-+                            mSamsungFingerprint.sehRequest(22 /* SEM_FINGER_STATE */, eventReq, new java.util.ArrayList<Byte>(),
-+                                    (int retval, java.util.ArrayList<Byte> out) -> {} );
++                        if (mSamsungFingerprint != null) {
++                            mSamsungFingerprint.sehRequest(22 /* SEM_FINGER_STATE */, eventReq,
++                                    new java.util.ArrayList<Byte>(),
++                                    (int retval, java.util.ArrayList<Byte> out) -> {});
 +                        }
-+                    } catch(Exception e) {
-+                        Slog.d("PHH-Enroll", "Failed setting samsung event for mask observer", e);
++                    } catch (Exception e) {
++                        Slog.d("PHH-Enroll",
++                                "Failed setting samsung event for mask observer", e);
 +                    }
 +                }
 +            };
@@ -341,22 +371,25 @@ index c25a9d6c1..3303ad6ff 100644
 +        }
 +
 +        String asusGhbmOnAchieved = "/sys/class/drm/ghbm_on_achieved";
-+        if( (new File(asusGhbmOnAchieved)).exists()) {
++        if ((new File(asusGhbmOnAchieved)).exists()) {
 +            fodFileObserver = new FileObserver(asusGhbmOnAchieved, FileObserver.MODIFY) {
 +                boolean wasOn = false;
 +                @Override
 +                public void onEvent(int event, String path) {
 +                    String spotOn = readFile(asusGhbmOnAchieved);
-+                    if("1".equals(spotOn)) {
-+                        if(!wasOn) {
++                    if ("1".equals(spotOn)) {
++                        if (!wasOn) {
 +                            try {
-+                                IGoodixFingerprintDaemon goodixDaemon = IGoodixFingerprintDaemon.getService();
++                                IGoodixFingerprintDaemon goodixDaemon =
++                                        IGoodixFingerprintDaemon.getService();
 +
-+                                //Send UI ready
-+                                goodixDaemon.sendCommand(200002, new java.util.ArrayList<Byte>(), (returnCode, resultData) -> {
-+                                    Slog.e(TAG, "Goodix send command touch pressed returned code "+ returnCode);
-+                                });
-+                            } catch(Throwable t) {
++                                // Send UI ready
++                                goodixDaemon.sendCommand(200002, new java.util.ArrayList<Byte>(),
++                                        (returnCode, resultData) -> {
++                                            Slog.e(TAG, "Goodix send command touch pressed "
++                                                    + "returned code " + returnCode);
++                                        });
++                            } catch (Throwable t) {
 +                                Slog.d("PHH-Enroll", "Failed sending goodix command", t);
 +                            }
 +                        }
@@ -370,8 +403,9 @@ index c25a9d6c1..3303ad6ff 100644
 +        }
 +
 +        String xiaomiFodPressedStatusPath = "/sys/class/touch/touch_dev/fod_press_status";
-+        if(new File(xiaomiFodPressedStatusPath).exists() && mXiaomiFingerprint != null) {
-+            fodFileObserver = new FileObserver(xiaomiFodPressedStatusPath, FileObserver.MODIFY) {
++        if (new File(xiaomiFodPressedStatusPath).exists() && mXiaomiFingerprint != null) {
++            fodFileObserver = new FileObserver(
++                    xiaomiFodPressedStatusPath, FileObserver.MODIFY) {
 +                @Override
 +                public void onEvent(int event, String path) {
 +                    String isFodPressed = readFile(xiaomiFodPressedStatusPath);
@@ -379,14 +413,16 @@ index c25a9d6c1..3303ad6ff 100644
 +                    Slog.d("PHH-Enroll", "Within xiaomi scenario for FOD");
 +
 +                    try {
-+                    if("0".equals(isFodPressed)) {
-+                        Slog.d("PHH-Enroll", "Fod un-pressed!");
-+                        mXiaomiFingerprint.extCmd(android.os.SystemProperties.getInt("phh.xiaomi.fod.enrollment.id", 4), 0);
-+                    } else if("1".equals(isFodPressed)) {
-+                        Slog.d("PHH-Enroll", "Fod pressed!");
-+                        mXiaomiFingerprint.extCmd(android.os.SystemProperties.getInt("phh.xiaomi.fod.enrollment.id", 4), 1);
-+                    }
-+                    } catch(Exception e) {
++                        if ("0".equals(isFodPressed)) {
++                            Slog.d("PHH-Enroll", "Fod un-pressed!");
++                            mXiaomiFingerprint.extCmd(android.os.SystemProperties.getInt(
++                                    "phh.xiaomi.fod.enrollment.id", 4), 0);
++                        } else if ("1".equals(isFodPressed)) {
++                            Slog.d("PHH-Enroll", "Fod pressed!");
++                            mXiaomiFingerprint.extCmd(android.os.SystemProperties.getInt(
++                                    "phh.xiaomi.fod.enrollment.id", 4), 1);
++                        }
++                    } catch (Exception e) {
 +                        Slog.d("PHH-Enroll", "Failed Xiaomi async extcmd", e);
 +                    }
 +                }
@@ -394,10 +430,10 @@ index c25a9d6c1..3303ad6ff 100644
 +            fodFileObserver.startWatching();
 +        }
      }
-
+ 
      private void registerAuthenticators() {
-@@ -1086,15 +1206,13 @@ public class AuthService extends SystemService {
-
+@@ -1244,15 +1368,13 @@ public class AuthService extends SystemService {
+ 
          handlerProvider.getFingerprintHandler().post(() -> {
              final FingerprintSensorConfigurations mFingerprintSensorConfigurations =
 -                    new FingerprintSensorConfigurations(!(hidlConfigStrings != null
@@ -408,129 +444,138 @@ index c25a9d6c1..3303ad6ff 100644
 -            }
 +                    new FingerprintSensorConfigurations(fingerprintAidlInstances != null
 +                            && fingerprintAidlInstances.length > 0);
-
+ 
              if (fingerprintAidlInstances != null && fingerprintAidlInstances.length > 0) {
                  mFingerprintSensorConfigurations.addAidlSensors(fingerprintAidlInstances);
 +            } else if (hidlConfigStrings != null && hidlConfigStrings.length > 0) {
 +                mFingerprintSensorConfigurations.addHidlSensors(hidlConfigStrings, context);
              }
-
+ 
              if (fingerprintService != null) {
-@@ -1172,10 +1290,22 @@ public class AuthService extends SystemService {
+@@ -1341,10 +1463,23 @@ public class AuthService extends SystemService {
      private FingerprintSensorPropertiesInternal getHidlFingerprintSensorProps(int sensorId,
              @BiometricManager.Authenticators.Types int strength) {
          // The existence of config_udfps_sensor_props indicates that the sensor is UDFPS.
 -        final int[] udfpsProps = getContext().getResources().getIntArray(
 +        int[] udfpsProps = getContext().getResources().getIntArray(
                  com.android.internal.R.array.config_udfps_sensor_props);
-
+ 
 -        final boolean isUdfps = !ArrayUtils.isEmpty(udfpsProps);
 +        boolean isUdfps = !ArrayUtils.isEmpty(udfpsProps);
-+        if(!isUdfps) {
++        if (!isUdfps) {
 +            try {
 +                udfpsProps = dynamicUdfpsProps(getContext());
-+            } catch(Throwable t) {
++            } catch (Throwable t) {
 +                Slog.e("PHH-Enroll", "Failed generating UDFPS props");
 +            }
 +        }
 +        isUdfps = !ArrayUtils.isEmpty(udfpsProps);
 +
-+        if(udfpsProps.length > 0) {
-+            Slog.d("PHH-Enroll", "Got udfps infos " + udfpsProps[0] + ", " + udfpsProps[1] + ", " + udfpsProps[2]);
++        if (udfpsProps.length > 0) {
++            Slog.d("PHH-Enroll", "Got udfps infos " + udfpsProps[0] + ", " + udfpsProps[1]
++                    + ", " + udfpsProps[2]);
 +        }
-
+ 
          // config_is_powerbutton_fps indicates whether device has a power button fingerprint sensor.
          final boolean isPowerbuttonFps = getContext().getResources().getBoolean(
-@@ -1237,4 +1367,158 @@ public class AuthService extends SystemService {
+@@ -1406,4 +1541,168 @@ public class AuthService extends SystemService {
                  componentInfo, resetLockoutRequiresHardwareAuthToken,
                  resetLockoutRequiresChallenge);
      }
-+
-+    static public int[] dynamicUdfpsProps(Context ctxt) {
++    public static int[] dynamicUdfpsProps(Context ctxt) {
 +        DisplayManager mDM = (DisplayManager) ctxt.getSystemService(Context.DISPLAY_SERVICE);
 +        Point displayRealSize = new Point();
 +        DisplayMetrics displayMetrics = new DisplayMetrics();
 +        mDM.getDisplay(0).getRealSize(displayRealSize);
 +        mDM.getDisplay(0).getMetrics(displayMetrics);
 +
-+        if(readFile("/sys/class/fingerprint/fingerprint/position") != null) {
++        if (readFile("/sys/class/fingerprint/fingerprint/position") != null) {
 +            try {
-+            ISehSysInputDev s = ISehSysInputDev.getService();
-+            s.getTspFodInformation(0, (a, b) -> {
-+                Slog.d("PHH-Enroll", "TspFod info " + a + ", " + b);
-+            });
-+            s.getTspFodPosition(0, (a, b) -> {
-+                Slog.d("PHH-Enroll", "TspFod info " + a + ", " + b);
-+            });
-+            }catch(Throwable t) {
++                ISehSysInputDev s = ISehSysInputDev.getService();
++                s.getTspFodInformation(0, (a, b) -> {
++                    Slog.d("PHH-Enroll", "TspFod info " + a + ", " + b);
++                });
++                s.getTspFodPosition(0, (a, b) -> {
++                    Slog.d("PHH-Enroll", "TspFod info " + a + ", " + b);
++                });
++            } catch (Throwable t) {
 +                Slog.d("PHH-Enroll", "heya ", t);
 +            }
 +            android.util.Log.d("PHH", "Samsung fingerprint");
-+            String[] fodPositionArray = readFile("/sys/class/fingerprint/fingerprint/position").split(",");
++            String[] fodPositionArray = readFile(
++                    "/sys/class/fingerprint/fingerprint/position").split(",");
 +            float bottomMM = Float.parseFloat(fodPositionArray[0]);
 +            float areaSizeMM = Float.parseFloat(fodPositionArray[5]);
 +            float heightMM = Float.parseFloat(fodPositionArray[2]);
 +            float bottomInch = bottomMM * 0.0393700787f;
 +            float areaSizeInch = areaSizeMM * 0.0393700787f;
 +            float heightInch = heightMM * 0.0393700787f;
-+            int bottomPx = (int)(bottomInch * displayMetrics.ydpi);
-+            int areaSizePx = (int)(areaSizeInch * displayMetrics.ydpi);
-+            int midDistPx = (int)(areaSizeInch * displayMetrics.ydpi / 2.0f);
++            int bottomPx = (int) (bottomInch * displayMetrics.ydpi);
++            int areaSizePx = (int) (areaSizeInch * displayMetrics.ydpi);
++            int midDistPx = (int) (areaSizeInch * displayMetrics.ydpi / 2.0f);
 +
-+            float mW = areaSizePx/2;
-+            float mH = areaSizePx/2;
-+            float mX = displayRealSize.x/2;
-+            //float mY = displayRealSize.y - bottomPx - midDistPx;
-+            float mY = displayRealSize.y - (bottomInch * displayMetrics.ydpi) - (areaSizeInch * displayMetrics.ydpi / 2.0f);
++            float mW = areaSizePx / 2;
++            float mH = areaSizePx / 2;
++            float mX = displayRealSize.x / 2;
++            // float mY = displayRealSize.y - bottomPx - midDistPx;
++            float mY = displayRealSize.y - (bottomInch * displayMetrics.ydpi)
++                    - (areaSizeInch * displayMetrics.ydpi / 2.0f);
 +
-+            samsungCmd(String.format("fod_rect,%d,%d,%d,%d", (int)(mX - mW/2), (int)(mY - mW/2), (int)(mX + mW/2), (int)(mY + mW/2)));
-+            Slog.d("PHH-Enroll", "Display real size is " + displayRealSize.y + ", dpy " + displayMetrics.ydpi);
++            samsungCmd(String.format("fod_rect,%d,%d,%d,%d", (int) (mX - mW / 2),
++                    (int) (mY - mW / 2), (int) (mX + mW / 2), (int) (mY + mW / 2)));
++            Slog.d("PHH-Enroll", "Display real size is " + displayRealSize.y + ", dpy "
++                    + displayMetrics.ydpi);
 +
 +            int udfpsProps[] = new int[3];
-+            udfpsProps[0] = (int)mX;
-+            udfpsProps[1] = (int)mY;
-+            udfpsProps[2] = (int)mW;
++            udfpsProps[0] = (int) mX;
++            udfpsProps[1] = (int) mY;
++            udfpsProps[2] = (int) mW;
 +
 +            try {
 +                mSamsungFingerprint = ISehBiometricsFingerprint.getService();
 +                Slog.d("PHH-Enroll", "Samsung ask for sensor status");
-+                mSamsungFingerprint.sehRequest(6, 0, new java.util.ArrayList(), (int retval, java.util.ArrayList<Byte> out) -> {
-+                    Slog.d("PHH-Enroll", "Result is " + retval);
-+                    for(int i=0; i<out.size(); i++) {
-+                        Slog.d("PHH-Enroll", "\t" + i + ":" + out.get(i));
-+                    }
-+                } );
++                mSamsungFingerprint.sehRequest(6, 0, new java.util.ArrayList<Byte>(),
++                        (int retval, java.util.ArrayList<Byte> out) -> {
++                            Slog.d("PHH-Enroll", "Result is " + retval);
++                            for (int i = 0; i < out.size(); i++) {
++                                Slog.d("PHH-Enroll", "\t" + i + ":" + out.get(i));
++                            }
++                        });
 +                Slog.d("PHH-Enroll", "Samsung ask for sensor brightness value");
-+                mSamsungFingerprint.sehRequest(32, 0, new java.util.ArrayList(), (int retval, java.util.ArrayList<Byte> out) -> {
-+                    Slog.d("PHH-Enroll", "Result is " + retval);
-+                    for(int i=0; i<out.size(); i++) {
-+                        Slog.d("PHH-Enroll", "\t" + i + ":" + out.get(i));
-+                    }
-+                } );
++                mSamsungFingerprint.sehRequest(32, 0, new java.util.ArrayList<Byte>(),
++                        (int retval, java.util.ArrayList<Byte> out) -> {
++                            Slog.d("PHH-Enroll", "Result is " + retval);
++                            for (int i = 0; i < out.size(); i++) {
++                                Slog.d("PHH-Enroll", "\t" + i + ":" + out.get(i));
++                            }
++                        });
 +
-+            } catch(Exception e) {
++            } catch (Exception e) {
 +                Slog.d("PHH-Enroll", "Failed setting samsung3.0 fingerprint recognition", e);
 +            }
 +            return udfpsProps;
 +        }
-+        if(android.os.SystemProperties.get("ro.vendor.build.fingerprint").contains("ASUS_I006D")) {
++        if (android.os.SystemProperties.get("ro.vendor.build.fingerprint")
++                .contains("ASUS_I006D")) {
 +            int udfpsProps[] = new int[3];
-+            udfpsProps[0] = displayRealSize.x/2;
++            udfpsProps[0] = displayRealSize.x / 2;
 +            udfpsProps[1] = 1741;
 +            udfpsProps[2] = 110;
 +            return udfpsProps;
 +        }
 +
-+       String fpLocation = android.os.SystemProperties.get("persist.vendor.sys.fp.fod.location.X_Y");
-+       if(!TextUtils.isEmpty(fpLocation) && fpLocation.contains(",")) {
++        String fpLocation = android.os.SystemProperties.get(
++                "persist.vendor.sys.fp.fod.location.X_Y");
++        if (!TextUtils.isEmpty(fpLocation) && fpLocation.contains(",")) {
 +            int[] udfpsProps = new int[3];
 +            String[] coordinates = fpLocation.split(",");
-+            udfpsProps[0] = displayRealSize.x/2;
++            udfpsProps[0] = displayRealSize.x / 2;
 +            udfpsProps[1] = Integer.parseInt(coordinates[1]) + 100;
 +
-+            String[] widthHeight = android.os.SystemProperties.get("persist.vendor.sys.fp.fod.size.width_height").split(",");
++            String[] widthHeight = android.os.SystemProperties.get(
++                    "persist.vendor.sys.fp.fod.size.width_height").split(",");
 +
-+            udfpsProps[2] = (Integer.parseInt(widthHeight[0]) /2);
++            udfpsProps[2] = (Integer.parseInt(widthHeight[0]) / 2);
 +            return udfpsProps;
 +        }
 +
@@ -540,17 +585,17 @@ index c25a9d6c1..3303ad6ff 100644
 +    private static boolean samsungHasCmd(String cmd) {
 +        try {
 +            File f = new File("/sys/devices/virtual/sec/tsp/cmd_list");
-+            if(!f.exists()) return false;
++            if (!f.exists()) return false;
 +
 +            android.util.Log.d("PHH", "Managed to grab cmd list, checking...");
 +            BufferedReader b = new BufferedReader(new FileReader(f));
 +            String line = null;
-+            while( (line = b.readLine()) != null) {
-+                if(line.equals(cmd)) return true;
++            while ((line = b.readLine()) != null) {
++                if (line.equals(cmd)) return true;
 +            }
 +            android.util.Log.d("PHH", "... nope");
 +            return false;
-+        } catch(Exception e) {
++        } catch (Exception e) {
 +            android.util.Log.d("PHH", "Failed reading cmd_list", e);
 +            return false;
 +        }
@@ -563,8 +608,9 @@ index c25a9d6c1..3303ad6ff 100644
 +            String status = readFile("/sys/devices/virtual/sec/tsp/cmd_status");
 +            String ret = readFile("/sys/devices/virtual/sec/tsp/cmd_result");
 +
-+            android.util.Log.d("PHH", "Sending command " + cmd + " returned " + ret + ":" + status);
-+        } catch(Exception e) {
++            android.util.Log.d("PHH", "Sending command " + cmd + " returned " + ret + ":"
++                    + status);
++        } catch (Exception e) {
 +            android.util.Log.d("PHH", "Failed sending command " + cmd, e);
 +        }
 +    }
@@ -574,7 +620,7 @@ index c25a9d6c1..3303ad6ff 100644
 +            PrintWriter writer = new PrintWriter(path, "UTF-8");
 +            writer.println(value);
 +            writer.close();
-+        } catch(Exception e) {
++        } catch (Exception e) {
 +            android.util.Log.d("PHH", "Failed writing to " + path + ": " + value);
 +        }
 +    }
@@ -584,7 +630,7 @@ index c25a9d6c1..3303ad6ff 100644
 +            PrintWriter writer = new PrintWriter(file, "UTF-8");
 +            writer.println(value);
 +            writer.close();
-+        } catch(Exception e) {
++        } catch (Exception e) {
 +            android.util.Log.d("PHH", "Failed writing to " + file + ": " + value);
 +        }
 +    }
@@ -595,23 +641,24 @@ index c25a9d6c1..3303ad6ff 100644
 +
 +            BufferedReader b = new BufferedReader(new FileReader(f));
 +            return b.readLine();
-+        } catch(Exception e) {
++        } catch (Exception e) {
 +            return null;
 +        }
 +    }
++
  }
 diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java
-index 4b197b362..5b6e8d13a 100644
+index 7d8ff41a1..8b9cdb1d5 100644
 --- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java
 +++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java
-@@ -36,6 +36,7 @@ import android.hardware.biometrics.SensorLocationInternal;
+@@ -35,6 +35,7 @@ import android.hardware.biometrics.ITestSessionCallback;
+ import android.hardware.biometrics.SensorLocationInternal;
  import android.hardware.biometrics.fingerprint.IFingerprint;
  import android.hardware.biometrics.fingerprint.PointerContext;
- import android.hardware.biometrics.fingerprint.SensorProps;
 +import android.hardware.biometrics.fingerprint.SensorLocation;
+ import android.hardware.biometrics.fingerprint.SensorProps;
  import android.hardware.biometrics.fingerprint.virtualhal.IVirtualHal;
  import android.hardware.fingerprint.Fingerprint;
- import android.hardware.fingerprint.FingerprintAuthenticateOptions;
 @@ -242,6 +243,7 @@ public class FingerprintProvider implements IBinder.DeathRecipient, ServiceProvi
              Slog.d(getTag(), "Adding AIDL configs");
              final List<SensorLocationInternal> workaroundLocations =
@@ -620,18 +667,22 @@ index 4b197b362..5b6e8d13a 100644
              for (SensorProps prop : props) {
                  addAidlSensors(prop, gestureAvailabilityDispatcher, workaroundLocations,
                          resetLockoutRequiresHardwareAuthToken);
-@@ -253,6 +255,28 @@ public class FingerprintProvider implements IBinder.DeathRecipient, ServiceProvi
+@@ -253,6 +255,34 @@ public class FingerprintProvider implements IBinder.DeathRecipient, ServiceProvi
              @NonNull GestureAvailabilityDispatcher gestureAvailabilityDispatcher,
              boolean resetLockoutRequiresHardwareAuthToken) {
          final int sensorId = prop.commonProps.sensorId;
 +
 +        android.util.Log.e("PHH-Enroll", "Got fp props -- pre");
-+        for(SensorLocation loc: prop.sensorLocations) {
-+            android.util.Log.e("PHH-Enroll", " - " + loc.sensorLocationX + ", " + loc.sensorLocationY + ", " +loc.sensorRadius + ", disp =" + loc.display + ", shape " + loc.sensorShape);
++        for (SensorLocation loc : prop.sensorLocations) {
++            android.util.Log.e("PHH-Enroll", " - " + loc.sensorLocationX + ", "
++                    + loc.sensorLocationY + ", " + loc.sensorRadius + ", disp =" + loc.display
++                    + ", shape " + loc.sensorShape);
 +        }
 +        if (prop.sensorLocations.length == 1 && (prop.sensorLocations[0].sensorLocationX == 0
-+                || !android.os.SystemProperties.get("persist.vendor.sys.fp.fod.location.X_Y").isEmpty())) {
-+            int[] otherValues = com.android.server.biometrics.AuthService.dynamicUdfpsProps(mContext);
++                || !android.os.SystemProperties.get(
++                        "persist.vendor.sys.fp.fod.location.X_Y").isEmpty())) {
++            int[] otherValues = com.android.server.biometrics.AuthService.dynamicUdfpsProps(
++                    mContext);
 +            if (otherValues.length > 0) {
 +                SensorLocation loc = new SensorLocation();
 +                loc.sensorLocationX = otherValues[0];
@@ -642,12 +693,16 @@ index 4b197b362..5b6e8d13a 100644
 +        }
 +
 +        android.util.Log.e("PHH-Enroll", "Got fp props -- post");
-+        for(SensorLocation loc: prop.sensorLocations) {
-+            android.util.Log.e("PHH-Enroll", " - " + loc.sensorLocationX + ", " + loc.sensorLocationY + ", " +loc.sensorRadius + ", disp =" + loc.display + ", shape " + loc.sensorShape);
++        for (SensorLocation loc : prop.sensorLocations) {
++            android.util.Log.e("PHH-Enroll", " - " + loc.sensorLocationX + ", "
++                    + loc.sensorLocationY + ", " + loc.sensorRadius + ", disp =" + loc.display
++                    + ", shape " + loc.sensorShape);
 +        }
 +
          final Sensor sensor = new HidlToAidlSensorAdapter(this, mContext, mHandler, prop,
                  mLockoutResetDispatcher, mBiometricContext, resetLockoutRequiresHardwareAuthToken,
                  () -> scheduleInternalCleanup(sensorId, ActivityManager.getCurrentUser(),
---
+
+-- 
 2.55.0
+

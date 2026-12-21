@@ -7,40 +7,36 @@ May even fix audio calls altogether.
 
 Change-Id: I3a05608ad7b3f0876160d5f6a12b7c529b8f0961
 ---
- .../common/managerdefinitions/src/Serializer.cpp         | 9 +++++++++
- 1 file changed, 9 insertions(+)
+ services/audiopolicy/common/managerdefinitions/src/Serializer.cpp | 8 ++++++++
+ 1 file changed, 8 insertions(+)
 
 diff --git a/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp b/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
-index 26edcaa1c4..059e4adfa1 100644
+index d098b76..2b1e424 100644
 --- a/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
 +++ b/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
-@@ -669,6 +669,9 @@ std::variant<status_t, RouteTraits::Element> PolicySerializer::deserialize<Route
+@@ -648,6 +648,9 @@ std::variant<status_t, RouteTraits::Element> PolicySerializer::deserialize<Route
      // This fixes broken mic while video record on some Exynos devices
      bool disableBackMic = property_get_bool("persist.sys.phh.disable_back_mic", false);
-
+ 
 +    // This may fix echo or non-working audio on calls
 +    bool disableVoiceCallIn = property_get_bool("persist.sys.phh.disable_voice_call_in", false);
 +
      std::string sourcesAttr = getXmlAttribute(cur, Attributes::sources);
      if (sourcesAttr.empty()) {
          ALOGE("%s: No %s found", __func__, Attributes::sources);
-@@ -685,10 +688,16 @@ std::variant<status_t, RouteTraits::Element> PolicySerializer::deserialize<Route
-             if (source == NULL) {
-                 source = ctx->findPortByTagName(trim(devTag));
-             }
-+
-             if (disableBackMic && strcmp(devTag, "Built-In Back Mic") == 0) {
-                 ALOGW("Skipping route source \"%s\" as it breaks video recording mic", devTag);
+@@ -665,6 +668,11 @@ std::variant<status_t, RouteTraits::Element> PolicySerializer::deserialize<Route
+                 ALOGW("Skipping route source \"%s\" as it breaks video recording mic",
+                       devTag.c_str());
                  source = NULL;
-+            } else if (disableVoiceCallIn && strcmp(devTag, "Voice Call In") == 0 &&
++            } else if (disableVoiceCallIn && devTag == "Voice Call In" &&
 +                      (sinkAttr == "voice tx" || sinkAttr == "voice_tx")) {
-+                ALOGW("Skipping route source \"%s\" as it breaks audio on calls", devTag);
++                ALOGW("Skipping route source \"%s\" as it breaks audio on calls",
++                      devTag.c_str());
 +                source = NULL;
              }
-+
              if (source == NULL) {
                  if (false && !mIgnoreVendorExtensions) {
-                     ALOGE("%s: no source found with name \"%s\"", __func__, devTag);
+
 -- 
 2.52.0
 

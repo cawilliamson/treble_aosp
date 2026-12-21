@@ -1,16 +1,40 @@
 From 7597211fb1b15195c89428df98b568bb337b31a8 Mon Sep 17 00:00:00 2001
 From: Andy CrossGate Yan <GeForce8800Ultra@gmail.com>
 Date: Sat, 15 Oct 2022 09:33:56 +0000
-Subject: [PATCH 24/53] Revert "Remove more FDE methods from StorageManager"
+Subject: [PATCH 24/61] Revert "Remove more FDE methods from StorageManager"
 
 This reverts commit bd13f84152449a3ead6fa8604fd31f48c0224676.
 
 Change-Id: Ic394934ec27b1a486c60123130825d44dad73412
 ---
+ core/api/current.txt                               |  7 ++
  core/java/android/os/storage/StorageManager.java   | 74 ++++++++++++++++++++++
  .../android/internal/os/RoSystemProperties.java    |  4 ++
- 2 files changed, 78 insertions(+)
+ 3 files changed, 85 insertions(+)
 
+diff --git a/core/api/current.txt b/core/api/current.txt
+index f71ba34e9..dca25d0d2 100644
+--- a/core/api/current.txt
++++ b/core/api/current.txt
+@@ -38169,11 +38169,18 @@ package android.os.storage {
+     method @NonNull public java.util.List<android.os.storage.StorageVolume> getStorageVolumes();
+     method @NonNull @RequiresPermission(android.Manifest.permission.MANAGE_EXTERNAL_STORAGE) public java.util.List<android.os.storage.StorageVolume> getStorageVolumesIncludingSharedProfiles();
+     method @NonNull public java.util.UUID getUuidForPath(@NonNull java.io.File) throws java.io.IOException;
++    method public static boolean inCryptKeeperBounce();
+     method public boolean isAllocationSupported(@NonNull java.io.FileDescriptor);
++    method public static boolean isBlockEncrypted();
++    method public static boolean isBlockEncrypting();
+     method public boolean isCacheBehaviorGroup(java.io.File) throws java.io.IOException;
+     method public boolean isCacheBehaviorTombstone(java.io.File) throws java.io.IOException;
+     method public boolean isCheckpointSupported();
++    method public static boolean isEncryptable();
+     method public boolean isEncrypted(java.io.File);
++    method @Deprecated public static boolean isFileEncryptedNativeOnly();
++    method @Deprecated public static boolean isFileEncryptedNativeOrEmulated();
++    method public static boolean isNonDefaultBlockEncrypted();
+     method public boolean isObbMounted(String);
+     method public boolean mountObb(String, String, android.os.storage.OnObbStateChangeListener);
+     method @NonNull public android.os.ParcelFileDescriptor openProxyFileDescriptor(int, android.os.ProxyFileDescriptorCallback, android.os.Handler) throws java.io.IOException;
 diff --git a/core/java/android/os/storage/StorageManager.java b/core/java/android/os/storage/StorageManager.java
 index 3c1a3ee4b..94007b3cb 100644
 --- a/core/java/android/os/storage/StorageManager.java

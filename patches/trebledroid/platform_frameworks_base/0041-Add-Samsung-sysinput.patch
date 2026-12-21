@@ -8,17 +8,18 @@ Subject: [PATCH 41/53] Add Samsung sysinput
  1 file changed, 1 insertion(+)
 
 diff --git a/services/core/Android.bp b/services/core/Android.bp
-index cb61b1fd4..9271818ff 100644
+index 2e7db232d..6bea18feb 100644
 --- a/services/core/Android.bp
 +++ b/services/core/Android.bp
-@@ -269,6 +269,7 @@ java_library_static {
-         "vendor.xiaomi.hardware.fingerprintextension-V1.0-java",
-
-         //AIDL
-+        "vendor.samsung.hardware.sysinput-V1-java",
+@@ -393,6 +393,7 @@ java_library_static {
+         // AIDL
          "vendor.samsung.hardware.biometrics.fingerprint-V1-java",
          "vendor.samsung.hardware.light-V1-java",
-         "aconfig_adbdauth_flags_java_lib",
++        "vendor.samsung.hardware.sysinput-V1-java",
+         "AvfBuildFlags",
+         "textclassifier_flags_lib",
+         "lights_flags_lib",
+
 -- 
 2.52.0
 

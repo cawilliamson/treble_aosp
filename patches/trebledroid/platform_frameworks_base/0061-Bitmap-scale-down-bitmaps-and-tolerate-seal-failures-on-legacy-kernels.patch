@@ -1,0 +1,132 @@
+From e28651f0af98b8614d2b45142f5b74dbadb6b4b6 Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Fri, 25 Sep 2026 18:22:21 +0100
+Subject: [PATCH 61/61] Bitmap: scale down bitmaps on legacy kernels
+
+On legacy kernels the binder transaction buffer cannot carry large
+bitmaps:
+
+- Notification large bitmap icons exceed the binder transaction buffer
+  on kernel 4.9 devices, causing silent delivery failure; reuse the
+  existing isLowRam scaling paths for kernels below 4.14 (Icon.java).
+- Bitmaps over 256px parceled by media apps crash writeToParcel with
+  'Could not copy bitmap to parcel blob'; scale them down to fit the
+  legacy binder budget, caching the kernel check (Bitmap.java).
+
+Kernels at or above the respective versions are unaffected.
+---
+
+ graphics/java/android/graphics/Bitmap.java        | 36 ++++++++++++++++++++++-
+ graphics/java/android/graphics/drawable/Icon.java | 26 ++++++++++++++++
+ 2 files changed, 61 insertions(+), 1 deletion(-)
+
+diff --git a/graphics/java/android/graphics/Bitmap.java b/graphics/java/android/graphics/Bitmap.java
+index f29442bc9..cc2cec9e8 100644
+--- a/graphics/java/android/graphics/Bitmap.java
++++ b/graphics/java/android/graphics/Bitmap.java
+@@ -2763,8 +2763,22 @@ public final class Bitmap implements Parcelable {
+                     getAllocationByteCount() > BLOB_INPLACE_LIMIT) ?
+                 BitmapCache.getShared(this) : this;
+ 
+-        p.writeLong(mId);
++        boolean recycleScaled = false;
++        if (isLegacyKernel() && (b.getWidth() > 256 || b.getHeight() > 256)) {
++            // On legacy kernels (< 4.14) the binder transaction buffer is limited to ~1MB.
++            // Large bitmaps (album art, thumbnails) exceed this and cause a native crash.
++            // Scale down bitmaps over 256px to keep the parcel under the binder limit.
++            float scale = 256f / Math.max(b.getWidth(), b.getHeight());
++            Bitmap scaled = Bitmap.createScaledBitmap(b,
++                    (int) (b.getWidth() * scale), (int) (b.getHeight() * scale), true);
++            scaled.noteHardwareBitmapSlowCall();
++            b = scaled;
++            recycleScaled = true;
++        }
++
++        p.writeLong(b.mId);
+         if (!nativeWriteToParcel(b.mNativePtr, b.mDensity, p)) {
++            if (recycleScaled) b.recycle();
+             throw new RuntimeException("native writeToParcel failed");
+         }
+         if (b.hasGainmap()) {
+@@ -2773,6 +2787,26 @@ public final class Bitmap implements Parcelable {
+         } else {
+             p.writeBoolean(false);
+         }
++        if (recycleScaled) b.recycle();
++    }
++
++    private static volatile Boolean sIsLegacyKernel;
++
++    private static boolean isLegacyKernel() {
++        if (sIsLegacyKernel != null) return sIsLegacyKernel;
++        String kv = System.getProperty("os.version");
++        if (kv == null || kv.isEmpty()) return sIsLegacyKernel = false;
++        try {
++            int firstDot = kv.indexOf('.');
++            if (firstDot < 0) return sIsLegacyKernel = false;
++            int major = Integer.parseInt(kv.substring(0, firstDot));
++            int secondDot = kv.indexOf('.', firstDot + 1);
++            String minorStr = (secondDot < 0) ? kv.substring(firstDot + 1) : kv.substring(firstDot + 1, secondDot);
++            int minor = Integer.parseInt(minorStr);
++            return sIsLegacyKernel = (major < 4 || (major == 4 && minor < 14));
++        } catch (NumberFormatException e) {
++            return sIsLegacyKernel = false;
++        }
+     }
+ 
+     /**
+diff --git a/graphics/java/android/graphics/drawable/Icon.java b/graphics/java/android/graphics/drawable/Icon.java
+index b745918d6..f31e195d6 100644
+--- a/graphics/java/android/graphics/drawable/Icon.java
++++ b/graphics/java/android/graphics/drawable/Icon.java
+@@ -768,6 +768,9 @@ public final class Icon implements Parcelable {
+     @Hide
+     public static final int MIN_ASHMEM_ICON_SIZE = 128 * (1 << 10);
+ 
++    // Largest bitmap dimension that safely fits a legacy (< 4.14) binder transaction buffer.
++    private static final int LEGACY_KERNEL_MAX_IMAGE_SIZE = 256;
++
+     /**
+      * Puts the memory used by this instance into Ashmem memory, if possible.
+      */
+@@ -1403,6 +1406,12 @@ public final class Icon implements Parcelable {
+      */
+     private static Bitmap scaleDownIfNecessary(
+             Bitmap bitmap, int maxWidth, int maxHeight, boolean forceAshmem) {
++        if (isLegacyKernel()) {
++            // Kernels below 4.14 cap the binder transaction buffer at ~1MB, so keep bitmaps
++            // that travel inside a notification parcel within that budget.
++            maxWidth = Math.min(maxWidth, LEGACY_KERNEL_MAX_IMAGE_SIZE);
++            maxHeight = Math.min(maxHeight, LEGACY_KERNEL_MAX_IMAGE_SIZE);
++        }
+         int bitmapWidth = bitmap.getWidth();
+         int bitmapHeight = bitmap.getHeight();
+         if (bitmapWidth > maxWidth || bitmapHeight > maxHeight) {
+@@ -1472,6 +1481,23 @@ public final class Icon implements Parcelable {
+         return scaleDownIfNecessary(bitmap, maxWidth, maxHeight, false /* forceAshmem */);
+     }
+ 
++    private static boolean isLegacyKernel() {
++        String kv = System.getProperty("os.version");
++        if (kv == null || kv.isEmpty()) return false;
++        try {
++            int firstDot = kv.indexOf('.');
++            if (firstDot < 0) return false;
++            int major = Integer.parseInt(kv.substring(0, firstDot));
++            int secondDot = kv.indexOf('.', firstDot + 1);
++            String minorStr = secondDot < 0
++                    ? kv.substring(firstDot + 1) : kv.substring(firstDot + 1, secondDot);
++            int minor = Integer.parseInt(minorStr);
++            return major < 4 || (major == 4 && minor < 14);
++        } catch (NumberFormatException e) {
++            return false;
++        }
++    }
++
+     /**
+      * Scale down this icon to a given max width and max height.
+      * The scaling will be done in a uniform way and currently only bitmaps are supported.
+
+-- 
+2.55.0
+

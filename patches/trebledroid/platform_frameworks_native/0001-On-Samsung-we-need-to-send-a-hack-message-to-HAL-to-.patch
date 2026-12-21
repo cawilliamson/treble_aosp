@@ -9,26 +9,27 @@ Change-Id: Id6a1fa48340de61c418493668e9abd22c2599376
  1 file changed, 3 insertions(+)
 
 diff --git a/services/sensorservice/SensorDevice.cpp b/services/sensorservice/SensorDevice.cpp
-index 9c4d1ace15..6f81b5cd4c 100644
+index f4d14bd..f69626a 100644
 --- a/services/sensorservice/SensorDevice.cpp
 +++ b/services/sensorservice/SensorDevice.cpp
-@@ -40,6 +40,7 @@
- #include "android/hardware/sensors/2.1/types.h"
- #include "convertV2_1.h"
-
+@@ -17,6 +17,7 @@
+ #include "SensorDevice.h"
+ 
+ #include <android-base/logging.h>
 +#include <android-base/properties.h>
- using namespace android::hardware::sensors;
- using android::util::ProtoOutputStream;
- namespace sensorservice_flags = com::android::frameworks::sensorservice::flags;
-@@ -79,6 +80,8 @@ SensorDevice::SensorDevice() : mInHalBypassMode(false) {
+ #include <android/util/ProtoOutputStream.h>
+ #include <android_hardware_flags.h>
+ #include <cutils/atomic.h>
+@@ -78,6 +79,8 @@ SensorDevice::SensorDevice() : mInHalBypassMode(false) {
  }
-
+ 
  void SensorDevice::initializeSensorList() {
-+    if(::android::base::GetBoolProperty("persist.sys.phh.samsung_sensors", false))
++    if (::android::base::GetBoolProperty("persist.sys.phh.samsung_sensors", false))
 +        setMode(5555);
      if (mHalWrapper == nullptr) {
          return;
      }
+
 -- 
 2.52.0
 

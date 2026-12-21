@@ -38,7 +38,7 @@ done
 projects=$(
   for tier in trebledroid rom personal release-builds debug-builds; do
     d="${PATCHES_DIR}/${tier}"
-    [[ -d "$d" ]] && ls "$d"
+    if [[ -d "$d" ]]; then ls "$d"; fi
   done | sort -u
 )
 

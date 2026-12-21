@@ -104,7 +104,7 @@ jobs:
       [self-hosted, "${{ needs.deploy-infrastructure.outputs.sync_label }}"]
     timeout-minutes: 180
     outputs:
-      grapheneos_tag: ${{ steps.resolve_tag.outputs.tag }}
+      aosp_tag: ${{ steps.resolve_tag.outputs.tag }}
       android_version: ${{ steps.parse_version.outputs.android_version }}
       android_version_tag: ${{ steps.parse_version.outputs.android_version_tag }}
     steps:
@@ -116,23 +116,20 @@ jobs:
         env:
           VOLUME_ID: ${{ needs.deploy-infrastructure.outputs.sync_data_volume_id }}
       - id: resolve_tag
-        name: Resolve latest GrapheneOS tag
-        working-directory: /mnt/src/
+        name: Resolve AOSP tag
         run: |
-          TAG=$(curl -fsS "https://grapheneos.org/releases" \
-            | grep -oP "id=[a-z]+-stable><td>[^<]+</td><td><a href=#\K[0-9]{10}" \
-            | sort -nr | head -1)
-          [ -z "$TAG" ] && { echo "ERROR: failed to resolve tag"; exit 1; }
+          TAG=$(sed -n 's/^TAG="\([^"]*\)"$/\1/p' "${{ github.workspace }}/scripts/sync-sources.sh" | head -n1)
+          [ -z "$TAG" ] && { echo "ERROR: failed to resolve AOSP tag"; exit 1; }
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: Initialise repo manifest
         working-directory: /mnt/src/
         run: |
           repo init --depth=1 --git-lfs \
             --manifest-branch "refs/tags/${{ steps.resolve_tag.outputs.tag }}" \
-            --manifest-url https://github.com/GrapheneOS/platform_manifest.git
+            --manifest-url https://android.googlesource.com/platform/manifest
           mkdir -p .repo/local_manifests
           cp -v ${{ github.workspace }}/configs/manifests/*.xml .repo/local_manifests/
-      - name: Sync GrapheneOS sources
+      - name: Sync AOSP sources
         uses: nick-fields/retry@v4
         with:
           timeout_minutes: 120
@@ -145,17 +142,15 @@ jobs:
         name: Parse Android version
         working-directory: /mnt/src/
         run: |
-          AOSP_TAG=$(grep -m1 "aosp_revision:" .repo/manifests/config.yml | sed "s/.*: *//")
-          ANDROID_VERSION=$(echo "${AOSP_TAG}" | sed "s/android-//;s/_r.*//")
+          AOSP_TAG="${{ steps.resolve_tag.outputs.tag }}"
+          ANDROID_VERSION=$(echo "${AOSP_TAG}" | sed "s/^android-//;s/_r.*//")
           ANDROID_VERSION_TAG=$(grep -m1 "target:" build/release/release_config_map.textproto | sed 's/.*"\([^"]*\)".*/\1/')
           echo "android_version=${ANDROID_VERSION}" >> "$GITHUB_OUTPUT"
           echo "android_version_tag=${ANDROID_VERSION_TAG}" >> "$GITHUB_OUTPUT"
       - name: Apply patches
         working-directory: /mnt/src/
         run: |
-          for tier in trebledroid rom personal; do
-            ${{ github.workspace }}/patches/apply.sh . "${tier}"
-          done
+          ${{ github.workspace }}/patches/apply.sh . trebledroid
           if [ "${{ github.event.inputs.debug_build || 'false' }}" = "true" ]; then
             ${{ github.workspace }}/patches/apply.sh . debug-builds
           else
@@ -232,7 +227,7 @@ jobs:
       android_version_tag: ${{ needs.sync.outputs.android_version_tag }}
       build_datetime: ${{ steps.metadata.outputs.build_datetime }}
       build_number: ${{ steps.metadata.outputs.build_number }}
-      grapheneos_tag: ${{ needs.sync.outputs.grapheneos_tag }}
+      aosp_tag: ${{ needs.sync.outputs.aosp_tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -249,7 +244,7 @@ jobs:
             echo "build_number=$(date +%Y%m%d%H%M)"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "GRAPHENEOS_TAG=${{ needs.sync.outputs.grapheneos_tag }}"
+            echo "AOSP_TAG=${{ needs.sync.outputs.aosp_tag }}"
             echo "ANDROID_VERSION=${{ needs.sync.outputs.android_version }}"
             echo "ANDROID_VERSION_TAG=${{ needs.sync.outputs.android_version_tag }}"
           } >> "$GITHUB_ENV"
@@ -260,8 +255,7 @@ jobs:
         working-directory: /mnt/src/
         run: |
           pushd device/phh/treble
-            cp -fv ${{ github.workspace }}/configs/rom/rom.mk .
-            bash generate.sh rom
+            bash generate.sh
           popd
           . build/envsetup.sh
           V="user"; [ "${{ github.event.inputs.debug_build || 'false' }}" = "true" ] && V="userdebug"
@@ -345,7 +339,7 @@ jobs:
           {
             echo "BUILD_DATETIME=${{ needs.build.outputs.build_datetime }}"
             echo "BUILD_NUMBER=${{ needs.build.outputs.build_number }}"
-            echo "GRAPHENEOS_TAG=${{ needs.build.outputs.grapheneos_tag }}"
+            echo "AOSP_TAG=${{ needs.build.outputs.aosp_tag }}"
             echo "ANDROID_VERSION=${{ needs.build.outputs.android_version }}"
             echo "ANDROID_VERSION_TAG=${{ needs.build.outputs.android_version_tag }}"
           } >> "$GITHUB_ENV"
@@ -440,7 +434,7 @@ jobs:
           PREV=$(git tag --sort=-version:refname | grep -v -- '-debug$' | grep -v "^${TAG}$" | head -1)
           [ -n "$PREV" ] && RANGE="${PREV}..${GITHUB_SHA}" || RANGE="${GITHUB_SHA}"
           {
-            echo "Based on GrapheneOS \`${GRAPHENEOS_TAG}\`"
+            echo "Based on AOSP \`${AOSP_TAG}\`"
             echo ""
             echo "## Changes"
             echo ""

@@ -6,26 +6,25 @@ Subject: [PATCH] Add new mechanism to fake vendor props on a per-process basis
 This reads debug.phh.props.<process name>. If its value is "vendor",
 then ro.product.device/ro.product.manufacturer is read from vendor
 ---
- libc/system_properties/system_properties.cpp | 89 +++++++++++++++++++-
- 1 file changed, 88 insertions(+), 1 deletion(-)
+ libc/system_properties/system_properties.cpp | 87 +++++++++++++++++++++++++++-
+ 1 file changed, 86 insertions(+), 1 deletion(-)
 
 diff --git a/libc/system_properties/system_properties.cpp b/libc/system_properties/system_properties.cpp
-index ca286e8..1030f90 100644
+index 7f92c64..0367ce6 100644
 --- a/libc/system_properties/system_properties.cpp
 +++ b/libc/system_properties/system_properties.cpp
-@@ -36,6 +36,8 @@
- #include <sys/stat.h>
- #include <sys/types.h>
- #include <unistd.h>
-+#include <string.h>
+@@ -29,6 +29,7 @@
+ #include "system_properties/system_properties.h"
+ 
+ #include <errno.h>
 +#include <fcntl.h>
-
- #include <new>
-
-@@ -54,6 +56,82 @@
+ #include <private/android_filesystem_config.h>
+ #include <stdatomic.h>
+ #include <stdlib.h>
+@@ -54,6 +55,82 @@
  #define APPCOMPAT_PREFIX "ro.appcompat_override."
  #define APPCOMPAT_OVERRIDE_ENV_VAR "BIONIC_APPCOMPAT_OVERRIDE"
-
+ 
 +static char comm[128];
 +static bool self_ok = false;
 +static char comm_override[PROP_VALUE_MAX];
@@ -105,31 +104,31 @@ index ca286e8..1030f90 100644
  static bool is_dir(const char* pathname) {
    struct stat info;
    if (stat(pathname, &info) == -1) {
-@@ -166,6 +244,8 @@ uint32_t SystemProperties::AreaSerial() {
+@@ -170,6 +247,8 @@ static bool is_appcompat_override(const char* name) {
  }
-
+ 
  const prop_info* SystemProperties::Find(const char* name) {
 +  const char* newName = redirectToProp(name);
 +
    if (!initialized_) {
      return nullptr;
    }
-@@ -193,7 +273,14 @@ const prop_info* SystemProperties::Find(const char* name) {
-     return nullptr;
+@@ -181,7 +260,13 @@ const prop_info* SystemProperties::Find(const char* name) {
    }
-
--  return pa->find(name);
-+  const prop_info* pi = pa->find(newName);
-+  if (pi == nullptr && newName != name) {
+ 
+   // find the real property
+-  const prop_info* real_pi = pa->find(name);
++  const prop_info* real_pi = pa->find(newName);
++  if (real_pi == nullptr && newName != name) {
 +    pa = contexts_->GetPropAreaForName(name);
 +    if (pa) {
-+      pi = pa->find(name);
++      real_pi = pa->find(name);
 +    }
 +  }
-+  return pi;
- }
+ 
+   // if the real property exists, check if the APPCOMPAT_PREFIXed prop exists and return that
+   if (use_appcompat_override_ && !is_appcompat_override(name) && real_pi != nullptr) {
 
- static bool is_appcompat_override(const char* name) {
---
+-- 
 2.55.0
 

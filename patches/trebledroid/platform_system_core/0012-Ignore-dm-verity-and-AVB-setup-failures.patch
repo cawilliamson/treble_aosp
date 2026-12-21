@@ -21,27 +21,27 @@ ignore/disable AVB' patches.
  3 files changed, 12 insertions(+), 2 deletions(-)
 
 diff --git a/init/first_stage_init.cpp b/init/first_stage_init.cpp
-index b5fdfac..c6e9095 100644
+index 13bf8a7..bfcaebb 100644
 --- a/init/first_stage_init.cpp
 +++ b/init/first_stage_init.cpp
-@@ -555,7 +555,11 @@ int FirstStageMain(int argc, char** argv) {
+@@ -552,7 +552,11 @@ int FirstStageMain(int argc, char** argv) {
          }
  
          if (!created_devices && !fsm->DoCreateDevices()) {
 -            LOG(FATAL) << "Failed to create devices required for first stage mount";
 +            LOG(ERROR) << "Failed to create devices required for first stage mount, retrying without avb";
 +            fsm = CreateFirstStageMount(cmdline + " no_vbmeta");
-+            if(!fsm->DoCreateDevices()) {
++            if (!fsm || !fsm->DoCreateDevices()) {
 +                LOG(FATAL) << "Failed to create devices required for first stage mount, retrying without avb";
 +            }
-         } else if (REBOOT_BOOTLOADER_ON_PANIC && !AttemptingToBootNewSlot()) {
+         } else if (REBOOT_BOOTLOADER_ON_PANIC && !IsUnverifiedOtaInProgress()) {
              InstallRebootSignalHandlers();
          }
 diff --git a/init/first_stage_mount.cpp b/init/first_stage_mount.cpp
-index 8a00aa4..c445a41 100644
+index fa4607e..1b6895e 100644
 --- a/init/first_stage_mount.cpp
 +++ b/init/first_stage_mount.cpp
-@@ -204,7 +204,6 @@ bool FirstStageMount::MountPartition(const Fstab::iterator& begin, bool erase_sa
+@@ -200,7 +200,6 @@ bool FirstStageMount::MountPartition(const Fstab::iterator& begin, bool erase_sa
      }
      if (!SetUpDmVerity(&(*begin))) {
          PLOG(ERROR) << "Failed to setup verity for '" << begin->mount_point << "'";
@@ -50,23 +50,24 @@ index 8a00aa4..c445a41 100644
  
      bool mounted = (fs_mgr_do_mount_one(*begin) == 0);
 diff --git a/init/first_stage_mount_microdroid.cpp b/init/first_stage_mount_microdroid.cpp
-index 7ec5e2a..cf3547d 100644
+index c803f80..ad1e343 100644
 --- a/init/first_stage_mount_microdroid.cpp
 +++ b/init/first_stage_mount_microdroid.cpp
-@@ -41,6 +41,13 @@ static Result<Fstab> ReadFirstStageFstabMicrodroid(const std::string& cmdline) {
+@@ -45,6 +45,13 @@ Result<std::unique_ptr<FirstStageMount>> FirstStageMount::Create(const std::stri
+         return fstab.error();
+     }
  
- Result<std::unique_ptr<FirstStageMount>> FirstStageMount::Create(const std::string& cmdline) {
-     Result<Fstab> fstab = ReadFirstStageFstabMicrodroid(cmdline);
-+
 +    if (cmdline.find("no_vbmeta") != std::string::npos) {
-+        for(auto& part: *fstab) {
++        for (auto& part : *fstab) {
 +            part.avb_keys = "";
 +            part.fs_mgr_flags.avb = false;
 +        }
 +    }
-     if (!fstab.ok()) {
-         return fstab.error();
-     }
++
+     return std::make_unique<FirstStageMount>(std::move(*fstab));
+ }
+ 
+
 -- 
 2.55.0
 

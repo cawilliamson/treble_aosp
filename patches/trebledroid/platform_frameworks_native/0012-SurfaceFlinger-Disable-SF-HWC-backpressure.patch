@@ -1,0 +1,51 @@
+From b2b61de50812698a93009fa6913bb1df4fbb7493 Mon Sep 17 00:00:00 2001
+From: Andy CrossGate Yan <GeForce8800Ultra@gmail.com>
+Date: Sun, 26 May 2024 21:34:17 +0800
+Subject: [PATCH 12/20] SurfaceFlinger: Disable SF HWC backpressure
+
+---
+ services/surfaceflinger/SurfaceFlinger.cpp | 7 +++++--
+ services/surfaceflinger/SurfaceFlinger.h   | 1 +
+ 2 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index 9ca23b8..8ff8296 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -599,6 +599,9 @@ SurfaceFlinger::SurfaceFlinger(Factory& factory) : SurfaceFlinger(factory, SkipI
+     mBackpressureGpuComposition = base::GetBoolProperty("debug.sf.enable_gl_backpressure"s, true);
+     ALOGI_IF(mBackpressureGpuComposition, "Enabling backpressure for GPU composition");
+ 
++    mPropagateBackpressure = base::GetBoolProperty("persist.sys.phh.enable_sf_hwc_backpressure"s, false);
++    ALOGI_IF(!mPropagateBackpressure, "Disabling backpressure propagation");
++
+     property_get("debug.sf.luma_sampling", value, "1");
+     mLumaSampling = atoi(value);
+ 
+@@ -3304,8 +3307,8 @@ bool SurfaceFlinger::commit(DisplayIdVariant pacesetterId,
+         }
+     }
+ 
+-    if (pacesetterFrameTargetPtr->wouldBackpressureHwc()) {
+-        if (mBackpressureGpuComposition || pacesetterFrameTargetPtr->didMissHwcFrame()) {
++    if (pacesetterFrameTargetPtr->isFramePending()) {
++        if (mPropagateBackpressure && (mBackpressureGpuComposition || pacesetterFrameTargetPtr->didMissHwcFrame())) {
+             mScheduler->getVsyncSchedule()->getTracker().onFrameMissed(
+                     pacesetterFrameTargetPtr->expectedPresentTime());
+             const Duration slack = TimePoint::now() - pacesetterFrameTargetPtr->frameBeginTime();
+diff --git a/services/surfaceflinger/SurfaceFlinger.h b/services/surfaceflinger/SurfaceFlinger.h
+index 2d362cd..bc7ce42 100644
+--- a/services/surfaceflinger/SurfaceFlinger.h
++++ b/services/surfaceflinger/SurfaceFlinger.h
+@@ -1579,6 +1579,7 @@ private:
+     std::atomic_bool mForceFullDamage = false;
+ 
+     bool mLayerCachingEnabled = false;
++    bool mPropagateBackpressure = false;
+     bool mBackpressureGpuComposition = false;
+ 
+     LayerTracing mLayerTracing;
+
+-- 
+2.55.0
+

@@ -7,26 +7,25 @@ MTK IMS still needs it here
 
 Change-Id: I41bac57c68055f369232359a464642daab94403b
 ---
- .../android/telephony/SubscriptionManager.java     | 14 ++++++++++++++
- 1 file changed, 14 insertions(+)
+ telephony/java/android/telephony/SubscriptionManager.java | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
 
 diff --git a/telephony/java/android/telephony/SubscriptionManager.java b/telephony/java/android/telephony/SubscriptionManager.java
-index e04d285d6632..36826e8ff43d 100644
+index 49aff70aa..6d3f917d3 100644
 --- a/telephony/java/android/telephony/SubscriptionManager.java
 +++ b/telephony/java/android/telephony/SubscriptionManager.java
-@@ -2968,6 +2968,20 @@ public class SubscriptionManager {
+@@ -3154,6 +3154,19 @@ public class SubscriptionManager {
          return TelephonyManager.getDefault().isNetworkRoaming(subId);
      }
-
+ 
 +    /**
 +     * Returns a constant indicating the state of sim for the slot index.
 +     *
 +     * @param slotIndex Logical SIM slot index.
 +     *
 +     * @see TelephonyManager.SimState
-+     *
-+     * @hide
 +     */
++    @Hide
 +    @TelephonyManager.SimState
 +    public static int getSimStateForSlotIndex(int slotIndex) {
 +        return TelephonyManager.getSimStateForSlotIndex(slotIndex);
@@ -35,6 +34,7 @@ index e04d285d6632..36826e8ff43d 100644
      /**
       * Set a field in the subscription database. Note not all fields are supported.
       *
+
 -- 
-2.52.0
+2.55.0
 

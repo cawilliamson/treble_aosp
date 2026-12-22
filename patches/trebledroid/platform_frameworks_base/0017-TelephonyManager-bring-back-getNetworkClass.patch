@@ -8,8 +8,8 @@ This partially reverts commit c058cac051ab083dc7fb7ea6aa85699110b2e9bf.
 * Needed by Spreadtrum IMS
 ---
  core/api/current.txt                               |  5 ++
- .../java/android/telephony/TelephonyManager.java   | 58 ++++++++++++++++++++++
- 2 files changed, 63 insertions(+)
+ .../java/android/telephony/TelephonyManager.java   | 57 ++++++++++++++++++++++
+ 2 files changed, 62 insertions(+)
 
 diff --git a/core/api/current.txt b/core/api/current.txt
 index e8077772a..f71ba34e9 100644
@@ -28,10 +28,10 @@ index e8077772a..f71ba34e9 100644
      field public static final int NETWORK_SELECTION_MODE_MANUAL = 2; // 0x2
      field public static final int NETWORK_SELECTION_MODE_UNKNOWN = 0; // 0x0
 diff --git a/telephony/java/android/telephony/TelephonyManager.java b/telephony/java/android/telephony/TelephonyManager.java
-index 798615a97..c2ae88963 100644
+index 996d1832f..58904f4c6 100644
 --- a/telephony/java/android/telephony/TelephonyManager.java
 +++ b/telephony/java/android/telephony/TelephonyManager.java
-@@ -3289,6 +3289,64 @@ public class TelephonyManager {
+@@ -3289,6 +3289,63 @@ public class TelephonyManager {
          }
      }
  
@@ -41,26 +41,25 @@ index 798615a97..c2ae88963 100644
 +     * {@link TelephonyConnectionService#getFirstPhoneForEmergencyCall()}. Any newer technologies
 +     * should be added after the current definitions.
 +     */
-+    /** Unknown network class. {@hide} */
++    /** Unknown network class. */
 +    public static final int NETWORK_CLASS_UNKNOWN = 0;
-+    /** Class of broadly defined "2G" networks. {@hide} */
++    /** Class of broadly defined "2G" networks. */
 +    @UnsupportedAppUsage
 +    public static final int NETWORK_CLASS_2_G = 1;
-+    /** Class of broadly defined "3G" networks. {@hide} */
++    /** Class of broadly defined "3G" networks. */
 +    @UnsupportedAppUsage
 +    public static final int NETWORK_CLASS_3_G = 2;
-+    /** Class of broadly defined "4G" networks. {@hide} */
++    /** Class of broadly defined "4G" networks. */
 +    @UnsupportedAppUsage
 +    public static final int NETWORK_CLASS_4_G = 3;
-+    /** Class of broadly defined "5G" networks. {@hide} */
++    /** Class of broadly defined "5G" networks. */
 +    public static final int NETWORK_CLASS_5_G = 4;
 +
 +    /**
 +     * Return general class of network type, such as "3G" or "4G". In cases
 +     * where classification is contentious, this method is conservative.
-+     *
-+     * @hide
 +     */
++    @Hide
 +    @UnsupportedAppUsage
 +    public static int getNetworkClass(int networkType) {
 +        switch (networkType) {
@@ -98,5 +97,5 @@ index 798615a97..c2ae88963 100644
       * currently in use on the device.
 
 -- 
-2.52.0
+2.55.0
 

@@ -26,7 +26,7 @@ index a97c0c0..5dd2a4f 100644
 +        // reject unknown v1 mount options outright. retry with the option set
 +        // used before 4.14, mirroring the memory_recursiveprot fallback in
 +        // MountV2CgroupController() above.
-+        if (!strcmp(controller->name(), "cpuset")) {
++        if (controller->name() == "cpuset") {
 +            std::string legacy_options = controller->name();
 +            legacy_options += ",noprefix";
 +            if (!mount("none", controller->path().c_str(), "cgroup",

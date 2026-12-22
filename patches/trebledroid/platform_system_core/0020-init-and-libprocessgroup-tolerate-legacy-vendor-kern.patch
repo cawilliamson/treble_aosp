@@ -350,7 +350,7 @@ index 8a57ea0..a97c0c0 100644
 +                descriptor = CgroupDescriptor(
 +                        1, name, "/dev/memcg", descriptor.mode(), descriptor.uid(),
 +                        descriptor.gid(), descriptor.controller()->flags() &
-+                        ~CGROUPRC_CONTROLLER_FLAG_NEEDS_ACTIVATION, UINT32_MAX);
++                        ~CGROUPRC_CONTROLLER_FLAG_NEEDS_ACTIVATION);
 +            }
 +        }
 +

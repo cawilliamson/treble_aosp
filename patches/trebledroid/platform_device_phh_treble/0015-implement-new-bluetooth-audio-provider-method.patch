@@ -10,27 +10,10 @@ bluetooth audio provider, so a single stub override of the new method
 matches upstream's own default implementation and makes all 14
 subclasses concrete again.
 ---
----
- bluetooth/audio/hal/Android.bp                 |  2 +-
  bluetooth/audio/hal/BluetoothAudioProvider.cpp | 18 ++++++++++++++++++
  bluetooth/audio/hal/BluetoothAudioProvider.h   | 10 ++++++++++
- bluetooth/audio/hw/Android.bp                  |  2 +-
- bluetooth/audio/utils/Android.bp               |  4 ++--
- 5 files changed, 32 insertions(+), 4 deletions(-)
+ 2 files changed, 28 insertions(+)
 
-diff --git a/bluetooth/audio/hal/Android.bp b/bluetooth/audio/hal/Android.bp
-index c51d481..7dd24e0 100644
---- a/bluetooth/audio/hal/Android.bp
-+++ b/bluetooth/audio/hal/Android.bp
-@@ -33,7 +33,7 @@ cc_binary {
-         "libhidlbase",
-         "liblog",
-         "libutils",
--        "libbluetooth_audio_session_aidl_system",
-+        "libbluetooth_audio_session_aidl_system_phh",
-     ],
-     required: [
-         // Audio HAL impls
 diff --git a/bluetooth/audio/hal/BluetoothAudioProvider.cpp b/bluetooth/audio/hal/BluetoothAudioProvider.cpp
 index 8d03fae..b5bbe56 100644
 --- a/bluetooth/audio/hal/BluetoothAudioProvider.cpp
@@ -81,38 +64,6 @@ index 866eaeb..bb40c90 100644
  
    ndk::ScopedAStatus parseA2dpConfiguration(
        const CodecId& codec_id, const std::vector<uint8_t>& configuration,
-diff --git a/bluetooth/audio/hw/Android.bp b/bluetooth/audio/hw/Android.bp
-index 0b4d1d9..f8b8953 100644
---- a/bluetooth/audio/hw/Android.bp
-+++ b/bluetooth/audio/hw/Android.bp
-@@ -14,7 +14,7 @@ cc_library_shared {
-         "latest_android_hardware_bluetooth_audio_ndk_shared",
-     ],
-     shared_libs: [
--        "libbluetooth_audio_session_aidl_system",
-+        "libbluetooth_audio_session_aidl_system_phh",
-         "libaudioutils",
-         "libbase",
-         "libbinder_ndk",
-diff --git a/bluetooth/audio/utils/Android.bp b/bluetooth/audio/utils/Android.bp
-index 7f5baa5..7323511 100644
---- a/bluetooth/audio/utils/Android.bp
-+++ b/bluetooth/audio/utils/Android.bp
-@@ -19,12 +19,12 @@ cc_library_shared {
-         "libhidlbase",
-         "liblog",
-         "libutils",
--        "libbluetooth_audio_session_aidl_system",
-+        "libbluetooth_audio_session_aidl_system_phh",
-     ],
- }
- 
- cc_library_shared {
--    name: "libbluetooth_audio_session_aidl_system",
-+    name: "libbluetooth_audio_session_aidl_system_phh",
-     srcs: [
-         "aidl_session/BluetoothAudioCodecs.cpp",
-         "aidl_session/BluetoothAudioSession.cpp",
 
 -- 
 2.55.0

@@ -1,0 +1,75 @@
+From 54fbe223f9859537cd546fe5db3160fb8916c2ea Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Tue, 22 Dec 2026 00:00:00 +0000
+Subject: [PATCH 11/20] gpuservice: tolerate kernels without bpf or tracepoint support
+
+skip bpf mem/gpu tracepoint polling when the kernel lacks bpf or the required tracepoints instead of stalling or aborting.
+---
+ services/gpuservice/gpumem/GpuMem.cpp   | 8 ++++++++
+ services/gpuservice/gpuwork/GpuWork.cpp | 9 +++++++++
+ 2 files changed, 17 insertions(+)
+
+diff --git a/services/gpuservice/gpumem/GpuMem.cpp b/services/gpuservice/gpumem/GpuMem.cpp
+index a96a35f..f00211e 100644
+--- a/services/gpuservice/gpumem/GpuMem.cpp
++++ b/services/gpuservice/gpumem/GpuMem.cpp
+@@ -24,6 +24,7 @@
+ #include <libbpf.h>
+ #include <bpf/WaitForProgsLoaded.h>
+ #include <log/log.h>
++#include <sys/stat.h>
+ #include <unistd.h>
+ #include <utils/Timers.h>
+ #include <utils/Trace.h>
+@@ -40,6 +41,12 @@ GpuMem::~GpuMem() {
+ }
+ 
+ void GpuMem::initialize() {
++    struct stat sb;
++    if (stat("/sys/kernel/tracing/events/gpu_mem/gpu_mem_total", &sb) != 0) {
++        ALOGI("gpu_mem_total tracepoint not found, skipping");
++        return;
++    }
++
+     // Make sure bpf programs are loaded
+     bpf::waitForProgsLoaded();
+ 
+@@ -48,6 +55,7 @@ void GpuMem::initialize() {
+     if (fd < 0) {
+         ALOGE("Failed to retrieve pinned program from %s [%d(%s)]", kGpuMemTotalProgPath, errno,
+               strerror(errno));
++        while(true) sleep(1);
+         return;
+     }
+ 
+diff --git a/services/gpuservice/gpuwork/GpuWork.cpp b/services/gpuservice/gpuwork/GpuWork.cpp
+index 5b19dbe..c1dae98 100644
+--- a/services/gpuservice/gpuwork/GpuWork.cpp
++++ b/services/gpuservice/gpuwork/GpuWork.cpp
+@@ -25,6 +25,7 @@
+ #include <bpf/WaitForProgsLoaded.h>
+ #include <libbpf.h>
+ #include <log/log.h>
++#include <sys/stat.h>
+ #include <random>
+ #include <stats_event.h>
+ #include <statslog_gpustats.h>
+@@ -124,6 +125,14 @@ void GpuWork::initialize() {
+     // Workaround b/347947040 by allowing time for statsd / bpf setup.
+     std::this_thread::sleep_for(std::chrono::seconds(30));
+ 
++    // If the gpu_work_period tracepoint does not exist (e.g. older/GSI kernels),
++    // stall this thread forever to prevent gpuservice from crash-looping.
++    struct stat sb;
++    if (stat("/sys/kernel/tracing/events/power/gpu_work_period", &sb) != 0) {
++        ALOGI("gpu_work_period tracepoint not found, stalling");
++        while (true) sleep(1);
++    }
++
+     // Make sure BPF programs are loaded.
+     bpf::waitForProgsLoaded();
+ 
+
+-- 
+2.55.0
+

@@ -1,12 +1,12 @@
-From b6c37de99c4e8b0f51067918ecd7ed317bd25b15 Mon Sep 17 00:00:00 2001
+From 948712ea2af7130082fac9b35a24868e4c8aca5a Mon Sep 17 00:00:00 2001
 From: "Christopher A. Williamson" <contact@chrisaw.io>
 Date: Tue, 22 Dec 2026 00:00:00 +0000
-Subject: [PATCH 21/21] tolerate missing pidfd_open and gpu_mem tracepoint on legacy kernels
----
+Subject: [PATCH 20/20] dumpstate: fall back to waitpid when pidfd_open returns ENOSYS
 
- cmds/dumpstate/DumpstateUtil.cpp      | 41 +++++++++++++++++++++++++++++++++++
- services/gpuservice/gpumem/GpuMem.cpp |  7 ++++++
- 2 files changed, 48 insertions(+)
+fall back to waitpid polling on kernels older than 5.3 where pidfd_open is unavailable.
+---
+ cmds/dumpstate/DumpstateUtil.cpp | 41 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 41 insertions(+)
 
 diff --git a/cmds/dumpstate/DumpstateUtil.cpp b/cmds/dumpstate/DumpstateUtil.cpp
 index 9f5a69a..8a8e7f0 100644
@@ -74,31 +74,6 @@ index 9f5a69a..8a8e7f0 100644
          if (errno == ESRCH) {
              // There is no such PID, presumably this should be OK if the process
              // is already done. This will not happen when we actually wait
-diff --git a/services/gpuservice/gpumem/GpuMem.cpp b/services/gpuservice/gpumem/GpuMem.cpp
-index f586e6e..f00211e 100644
---- a/services/gpuservice/gpumem/GpuMem.cpp
-+++ b/services/gpuservice/gpumem/GpuMem.cpp
-@@ -24,6 +24,7 @@
- #include <libbpf.h>
- #include <bpf/WaitForProgsLoaded.h>
- #include <log/log.h>
-+#include <sys/stat.h>
- #include <unistd.h>
- #include <utils/Timers.h>
- #include <utils/Trace.h>
-@@ -40,6 +41,12 @@ GpuMem::~GpuMem() {
- }
- 
- void GpuMem::initialize() {
-+    struct stat sb;
-+    if (stat("/sys/kernel/tracing/events/gpu_mem/gpu_mem_total", &sb) != 0) {
-+        ALOGI("gpu_mem_total tracepoint not found, skipping");
-+        return;
-+    }
-+
-     // Make sure bpf programs are loaded
-     bpf::waitForProgsLoaded();
- 
 
 -- 
 2.55.0

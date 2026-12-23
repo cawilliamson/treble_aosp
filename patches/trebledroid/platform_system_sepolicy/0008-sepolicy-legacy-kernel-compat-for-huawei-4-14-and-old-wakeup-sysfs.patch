@@ -1,0 +1,52 @@
+From e22b3d5fcbd7a10528190486f2657942df9bb950 Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Tue, 22 Dec 2026 00:00:00 +0000
+Subject: [PATCH 8/8] sepolicy: legacy kernel compat for huawei 4.14 and old wakeup sysfs
+---
+
+ private/access_vectors    | 1 +
+ private/coredomain.te     | 1 +
+ private/system_suspend.te | 2 ++
+ 3 files changed, 4 insertions(+)
+
+diff --git a/private/access_vectors b/private/access_vectors
+index 0ffb7ec..2d14f07 100644
+--- a/private/access_vectors
++++ b/private/access_vectors
+@@ -141,6 +141,7 @@ common cap2
+ 	perfmon
+ 	checkpoint_restore
+ 	bpf
++	perf_event	# CAP_PERF_EVENT (38) on huawei 4.14 kernels
+ }
+ 
+ #
+diff --git a/private/coredomain.te b/private/coredomain.te
+index c49bb8f..1fb41a7 100644
+--- a/private/coredomain.te
++++ b/private/coredomain.te
+@@ -157,6 +157,7 @@ full_treble_only(`
+     coredomain
+     -apexd
+     -init
++    -system_suspend
+     -ueventd
+     is_flag_enabled(RELEASE_AVF_ENABLE_DEVICE_ASSIGNMENT, `-vfio_handler')
+     -vold
+diff --git a/private/system_suspend.te b/private/system_suspend.te
+index 5f86604..50c284c 100644
+--- a/private/system_suspend.te
++++ b/private/system_suspend.te
+@@ -20,6 +20,8 @@ r_dir_file(system_suspend, sysfs_wakeup)
+ r_dir_file(system_suspend, sysfs_wakeup_reasons)
+ # To resolve arbitrary sysfs paths from /sys/class/wakeup/* symlinks.
+ allow system_suspend sysfs_type:dir search;
++# Legacy 4.19 kernels lack genfscon labels for /sys/devices wakeup nodes.
++r_dir_file(system_suspend, sysfs)
+ 
+ # Access to suspend_hal system properties
+ get_prop(system_suspend, suspend_prop)
+
+-- 
+2.55.0
+

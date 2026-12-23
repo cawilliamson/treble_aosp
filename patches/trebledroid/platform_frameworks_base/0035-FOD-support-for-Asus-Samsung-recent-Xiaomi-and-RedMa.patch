@@ -27,11 +27,12 @@ Co-authored-by: Peter Cai <peter@typeblog.net>
 Change-Id: I7af81218276c60afbfea6dac702c7bcd584f397a
 ---
  packages/SystemUI/Android.bp                       |   4 +
+ .../auth/biometrics/fingerprint/udfps/Android.bp   |   1 +
  .../src/main/controller/PhoneUdfpsController.java  |  76 +++++
  services/core/Android.bp                           |   5 +
  .../com/android/server/biometrics/AuthService.java | 319 ++++++++++++++++++++-
  .../fingerprint/aidl/FingerprintProvider.java      |  30 ++
- 5 files changed, 424 insertions(+), 10 deletions(-)
+ 6 files changed, 425 insertions(+), 10 deletions(-)
 
 diff --git a/packages/SystemUI/Android.bp b/packages/SystemUI/Android.bp
 index 6a43c86ae..bc4964938 100644
@@ -48,6 +49,18 @@ index 6a43c86ae..bc4964938 100644
          "view_capture",
          "wifi_aconfig_flags_lib",
          "wm_shell_protolog-groups",
+diff --git a/packages/SystemUI/pods/auth/biometrics/fingerprint/udfps/Android.bp b/packages/SystemUI/pods/auth/biometrics/fingerprint/udfps/Android.bp
+index 5630afa88..646dbe81b 100644
+--- a/packages/SystemUI/pods/auth/biometrics/fingerprint/udfps/Android.bp
++++ b/packages/SystemUI/pods/auth/biometrics/fingerprint/udfps/Android.bp
+@@ -55,6 +55,7 @@ java_library {
+         "com_android_systemui_flags_lib",
+         "kotlinx_coroutines",
+         "msdl",
++        "vendor.nubia.ifaa-V1.0-java",
+         // go/keep-sorted end
+     ],
+ }
 diff --git a/packages/SystemUI/pods/auth/biometrics/fingerprint/udfps/src/main/controller/PhoneUdfpsController.java b/packages/SystemUI/pods/auth/biometrics/fingerprint/udfps/src/main/controller/PhoneUdfpsController.java
 index 41da74d42..e4c3df960 100644
 --- a/packages/SystemUI/pods/auth/biometrics/fingerprint/udfps/src/main/controller/PhoneUdfpsController.java
@@ -702,7 +715,5 @@ index 7d8ff41a1..8b9cdb1d5 100644
          final Sensor sensor = new HidlToAidlSensorAdapter(this, mContext, mHandler, prop,
                  mLockoutResetDispatcher, mBiometricContext, resetLockoutRequiresHardwareAuthToken,
                  () -> scheduleInternalCleanup(sensorId, ActivityManager.getCurrentUser(),
-
 -- 
 2.55.0
-

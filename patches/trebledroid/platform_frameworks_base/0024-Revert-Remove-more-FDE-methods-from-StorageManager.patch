@@ -8,9 +8,9 @@ This reverts commit bd13f84152449a3ead6fa8604fd31f48c0224676.
 Change-Id: Ic394934ec27b1a486c60123130825d44dad73412
 ---
  core/api/current.txt                               |  7 ++
- core/java/android/os/storage/StorageManager.java   | 74 ++++++++++++++++++++++
+ core/java/android/os/storage/StorageManager.java   | 79 ++++++++++++++++++++++
  .../android/internal/os/RoSystemProperties.java    |  4 ++
- 3 files changed, 85 insertions(+)
+ 3 files changed, 90 insertions(+)
 
 diff --git a/core/api/current.txt b/core/api/current.txt
 index f71ba34e9..dca25d0d2 100644
@@ -36,10 +36,10 @@ index f71ba34e9..dca25d0d2 100644
      method public boolean mountObb(String, String, android.os.storage.OnObbStateChangeListener);
      method @NonNull public android.os.ParcelFileDescriptor openProxyFileDescriptor(int, android.os.ProxyFileDescriptorCallback, android.os.Handler) throws java.io.IOException;
 diff --git a/core/java/android/os/storage/StorageManager.java b/core/java/android/os/storage/StorageManager.java
-index 3c1a3ee4b..94007b3cb 100644
+index 3c1a3ee4b..70ccf65d4 100644
 --- a/core/java/android/os/storage/StorageManager.java
 +++ b/core/java/android/os/storage/StorageManager.java
-@@ -1727,6 +1727,80 @@ public class StorageManager {
+@@ -1727,6 +1727,85 @@ public class StorageManager {
          return RoSystemProperties.CRYPTO_FILE_ENCRYPTED;
      }
  
@@ -48,6 +48,7 @@ index 3c1a3ee4b..94007b3cb 100644
 +     * @return true for encryptable or encrypted
 +     *         false not encrypted and not encryptable
 +     */
++    @SuppressLint("UnflaggedApi")
 +    public static boolean isEncryptable() {
 +        return RoSystemProperties.CRYPTO_ENCRYPTABLE;
 +    }
@@ -66,6 +67,7 @@ index 3c1a3ee4b..94007b3cb 100644
 +     * @return true for block encrypted. (Implies isEncrypted() == true)
 +     *         false not encrypted or file encrypted
 +     */
++    @SuppressLint("UnflaggedApi")
 +    public static boolean isBlockEncrypted() {
 +        return false;
 +    }
@@ -76,6 +78,7 @@ index 3c1a3ee4b..94007b3cb 100644
 +     *         (Implies isBlockEncrypted() == true)
 +     *         false not encrypted, file encrypted or default block encrypted
 +     */
++    @SuppressLint("UnflaggedApi")
 +    public static boolean isNonDefaultBlockEncrypted() {
 +        return false;
 +    }
@@ -90,6 +93,7 @@ index 3c1a3ee4b..94007b3cb 100644
 +     * Also note that this state will not change without a teardown of the
 +     * framework, so no service needs to check for changes during their lifespan
 +     */
++    @SuppressLint("UnflaggedApi")
 +    public static boolean isBlockEncrypting() {
 +        return false;
 +    }
@@ -105,6 +109,7 @@ index 3c1a3ee4b..94007b3cb 100644
 +     * Also note that this state will not change without a teardown of the
 +     * framework, so no service needs to check for changes during their lifespan
 +     */
++    @SuppressLint("UnflaggedApi")
 +    public static boolean inCryptKeeperBounce() {
 +        return false;
 +    }
@@ -139,7 +144,5 @@ index 40d5c4761..66288706b 100644
  
      public static final boolean CONTROL_PRIVAPP_PERMISSIONS_LOG =
              "log".equalsIgnoreCase(CONTROL_PRIVAPP_PERMISSIONS);
-
 -- 
-2.52.0
-
+2.55.0

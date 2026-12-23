@@ -8,27 +8,21 @@ compatibility matrix kernel entries they depend on were dropped
 upstream; restore them together so the matrix, the interface defs and
 the fallback shims stay consistent.
 ---
- boot/aidl/client/BootControlClient.cpp        | 131 +++-
- boot/aidl/client/include/BootControlClient.h  |   2 +-
- compatibility_matrices/Android.bp             |  18 +
- .../compatibility_matrix.6.xml                | 668 ++++++++++++++++++
- light/2.0/Android.bp                          |  23 +
- light/2.0/ILight.hal                          |  37 +
- light/2.0/types.hal                           | 134 ++++
- vibrator/1.0/Android.bp                       |  19 +
- vibrator/1.0/IVibrator.hal                    |  72 ++
- vibrator/1.0/types.hal                        |  48 ++
- 10 files changed, 1146 insertions(+), 6 deletions(-)
- create mode 100644 compatibility_matrices/compatibility_matrix.6.xml
- create mode 100644 light/2.0/Android.bp
- create mode 100644 light/2.0/ILight.hal
- create mode 100644 light/2.0/types.hal
- create mode 100644 vibrator/1.0/Android.bp
- create mode 100644 vibrator/1.0/IVibrator.hal
- create mode 100644 vibrator/1.0/types.hal
+ boot/aidl/client/BootControlClient.cpp            | 131 ++++-
+ boot/aidl/client/include/BootControlClient.h      |   2 +-
+ compatibility_matrices/Android.bp                 |  34 ++
+ compatibility_matrices/compatibility_matrix.5.xml |   7 +
+ compatibility_matrices/compatibility_matrix.6.xml | 668 ++++++++++++++++++++++
+ light/2.0/Android.bp                              |  23 +
+ light/2.0/ILight.hal                              |  37 ++
+ light/2.0/types.hal                               | 134 +++++
+ vibrator/1.0/Android.bp                           |  19 +
+ vibrator/1.0/IVibrator.hal                        |  72 +++
+ vibrator/1.0/types.hal                            |  48 ++
+ 11 files changed, 1169 insertions(+), 6 deletions(-)
 
 diff --git a/boot/aidl/client/BootControlClient.cpp b/boot/aidl/client/BootControlClient.cpp
-index b212bb8..ed1fab7 100644
+index b212bb8d..ed1fab70 100644
 --- a/boot/aidl/client/BootControlClient.cpp
 +++ b/boot/aidl/client/BootControlClient.cpp
 @@ -388,6 +388,121 @@ class BootControlClientHIDL final : public BootControlClient {
@@ -179,7 +173,7 @@ index b212bb8..ed1fab7 100644
  
  }  // namespace android::hal
 diff --git a/boot/aidl/client/include/BootControlClient.h b/boot/aidl/client/include/BootControlClient.h
-index ae66189..ae0b226 100644
+index ae661899..ae0b226d 100644
 --- a/boot/aidl/client/include/BootControlClient.h
 +++ b/boot/aidl/client/include/BootControlClient.h
 @@ -32,7 +32,7 @@ struct CommandResult {
@@ -192,29 +186,45 @@ index ae66189..ae0b226 100644
  class BootControlClient {
    public:
 diff --git a/compatibility_matrices/Android.bp b/compatibility_matrices/Android.bp
-index e34fdca..d94ea9f 100644
+index e34fdcac..776b5b63 100644
 --- a/compatibility_matrices/Android.bp
 +++ b/compatibility_matrices/Android.bp
-@@ -32,6 +32,7 @@ vintf_compatibility_matrix {
+@@ -32,6 +32,8 @@ vintf_compatibility_matrix {
  // Phony target that installs all system compatibility matrix files
  // These are the FCMs for in-development devices.
  SYSTEM_MATRIX_DEPS_A18 = [
++    "framework_compatibility_matrix.5.xml",
 +    "framework_compatibility_matrix.6.xml",
      "framework_compatibility_matrix.7.xml",
      "framework_compatibility_matrix.8.xml",
      "framework_compatibility_matrix.202404.xml",
-@@ -43,6 +44,7 @@ SYSTEM_MATRIX_DEPS_A18 = [
+@@ -43,6 +45,8 @@ SYSTEM_MATRIX_DEPS_A18 = [
  
  // These are the FCMs that are still supported during QPRs
  SYSTEM_MATRIX_DEPS_A17 = [
++    "framework_compatibility_matrix.5.xml",
 +    "framework_compatibility_matrix.6.xml",
      "framework_compatibility_matrix.7.xml",
      "framework_compatibility_matrix.8.xml",
      "framework_compatibility_matrix.202404.xml",
-@@ -84,6 +86,22 @@ phony {
+@@ -84,6 +88,36 @@ phony {
  // DO NOT ADD MORE MODULES BELOW THIS LINE
  ////////////////////////////////////////////
  
++vintf_compatibility_matrix {
++    name: "framework_compatibility_matrix.5.xml",
++    stem: "compatibility_matrix.5.xml",
++    srcs: [
++        "compatibility_matrix.5.xml",
++    ],
++    kernel_configs: [
++        "kernel_config_p_4.4",
++        "kernel_config_q_4.9",
++        "kernel_config_r_4.14",
++        "kernel_config_r_4.19",
++    ],
++}
++
 +vintf_compatibility_matrix {
 +    name: "framework_compatibility_matrix.6.xml",
 +    stem: "compatibility_matrix.6.xml",
@@ -234,9 +244,22 @@ index e34fdca..d94ea9f 100644
  vintf_compatibility_matrix {
      name: "framework_compatibility_matrix.7.xml",
      stem: "compatibility_matrix.7.xml",
+diff --git a/compatibility_matrices/compatibility_matrix.5.xml b/compatibility_matrices/compatibility_matrix.5.xml
+new file mode 100644
+index 00000000..d01a6ea2
+--- /dev/null
++++ b/compatibility_matrices/compatibility_matrix.5.xml
+@@ -0,0 +1,7 @@
++<compatibility-matrix version="1.0" type="framework" level="5">
++  <!--
++    Android R FCM has been deprecated, but this file is kept
++    to help manage the android11-5.4 kernel config requirements as that
++    kernel version is not being deprecated with the R FCM.
++    -->
++</compatibility-matrix>
 diff --git a/compatibility_matrices/compatibility_matrix.6.xml b/compatibility_matrices/compatibility_matrix.6.xml
 new file mode 100644
-index 0000000..fdd7952
+index 00000000..fdd79525
 --- /dev/null
 +++ b/compatibility_matrices/compatibility_matrix.6.xml
 @@ -0,0 +1,668 @@
@@ -910,7 +933,7 @@ index 0000000..fdd7952
 +</compatibility-matrix>
 diff --git a/light/2.0/Android.bp b/light/2.0/Android.bp
 new file mode 100644
-index 0000000..95eb5ae
+index 00000000..95eb5ae8
 --- /dev/null
 +++ b/light/2.0/Android.bp
 @@ -0,0 +1,23 @@
@@ -939,7 +962,7 @@ index 0000000..95eb5ae
 +}
 diff --git a/light/2.0/ILight.hal b/light/2.0/ILight.hal
 new file mode 100644
-index 0000000..a7cd684
+index 00000000..a7cd6846
 --- /dev/null
 +++ b/light/2.0/ILight.hal
 @@ -0,0 +1,37 @@
@@ -982,7 +1005,7 @@ index 0000000..a7cd684
 +};
 diff --git a/light/2.0/types.hal b/light/2.0/types.hal
 new file mode 100644
-index 0000000..27b67e0
+index 00000000..27b67e0a
 --- /dev/null
 +++ b/light/2.0/types.hal
 @@ -0,0 +1,134 @@
@@ -1122,7 +1145,7 @@ index 0000000..27b67e0
 +};
 diff --git a/vibrator/1.0/Android.bp b/vibrator/1.0/Android.bp
 new file mode 100644
-index 0000000..147ab7f
+index 00000000..147ab7f9
 --- /dev/null
 +++ b/vibrator/1.0/Android.bp
 @@ -0,0 +1,19 @@
@@ -1147,7 +1170,7 @@ index 0000000..147ab7f
 +}
 diff --git a/vibrator/1.0/IVibrator.hal b/vibrator/1.0/IVibrator.hal
 new file mode 100644
-index 0000000..757ad0d
+index 00000000..757ad0d7
 --- /dev/null
 +++ b/vibrator/1.0/IVibrator.hal
 @@ -0,0 +1,72 @@
@@ -1225,7 +1248,7 @@ index 0000000..757ad0d
 +};
 diff --git a/vibrator/1.0/types.hal b/vibrator/1.0/types.hal
 new file mode 100644
-index 0000000..a080c07
+index 00000000..a080c079
 --- /dev/null
 +++ b/vibrator/1.0/types.hal
 @@ -0,0 +1,48 @@
@@ -1279,4 +1302,3 @@ index 0000000..a080c07
 +};
 -- 
 2.55.0
-

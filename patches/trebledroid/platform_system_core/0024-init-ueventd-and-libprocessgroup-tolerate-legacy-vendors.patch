@@ -1,7 +1,7 @@
 From d55df001366414a717c5e49d8f25b0b345472321 Mon Sep 17 00:00:00 2001
 From: "Christopher A. Williamson" <contact@chrisaw.io>
 Date: Tue, 22 Dec 2026 00:00:00 +0000
-Subject: [PATCH 24/24] tolerate legacy vendor kernels, services and configs
+Subject: [PATCH 24/24] init, ueventd and libprocessgroup: tolerate legacy vendor services and cgroups
 ---
 
  init/service.cpp                  |  6 ++++++

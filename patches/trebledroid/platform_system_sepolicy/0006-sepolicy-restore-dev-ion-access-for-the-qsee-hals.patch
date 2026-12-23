@@ -1,7 +1,7 @@
 From 91bc9087542747a2ff5c511dedd166f342305db0 Mon Sep 17 00:00:00 2001
 From: "Christopher A. Williamson" <contact@chrisaw.io>
 Date: Sun, 4 Oct 2026 20:09:57 +0100
-Subject: [PATCH 6/7] sepolicy: restore /dev/ion access for the qsee hals
+Subject: [PATCH 6/8] sepolicy: restore /dev/ion access for the qsee hals
 
 the upstream ion rules restored by the previous patch only grant these
 hals read access.  legacy keymaster, gatekeeper and fingerprint blobs that

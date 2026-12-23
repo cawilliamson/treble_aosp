@@ -1,7 +1,7 @@
 From 10d331f946ed41b92ed907d4829c4ecaf65afc04 Mon Sep 17 00:00:00 2001
 From: "Christopher A. Williamson" <contact@chrisaw.io>
 Date: Tue, 22 Dec 2026 00:00:00 +0000
-Subject: [PATCH 7/7] allow permissive domains on user builds
+Subject: [PATCH 7/8] allow permissive domains on user builds
 
 the phh sepolicy marks phhsu_daemon, tkcore and ueventd permissive; A17
 rejects permissive domains in user builds unless allowlisted. allow the

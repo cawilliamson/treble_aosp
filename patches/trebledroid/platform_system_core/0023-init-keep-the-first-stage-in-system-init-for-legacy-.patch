@@ -1,7 +1,7 @@
 From 5afca27eeea856412dd823f97961e4040b0ab273 Mon Sep 17 00:00:00 2001
 From: Langsdorff <131063968+clangsdorff@users.noreply.github.com>
 Date: Wed, 21 Oct 2026 18:54:27 +0300
-Subject: [PATCH 23/23] init: keep the first stage in system init for legacy
+Subject: [PATCH 23/24] init: keep the first stage in system init for legacy
  system-as-root devices
 
 ---

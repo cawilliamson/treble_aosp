@@ -1,15 +1,29 @@
-From 46d8a14c3ce9a313455d8e3083969a1fe81464cd Mon Sep 17 00:00:00 2001
-From: Pierre-Hugues Husson <phh@phh.me>
-Date: Mon, 16 Jun 2025 16:24:02 -0400
-Subject: [PATCH 3/3] Additional bpf-less handling
+From 3b746da41117a078314b7676b2357d91e505fcd8 Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Tue, 22 Dec 2026 00:00:00 +0000
+Subject: [PATCH] system/bpf: tolerate bpf-less kernels in loader and rust bpfloader
 
-Change-Id: I889334a28d8d484cef9d9e8a8e0ea0aa2c0b47ac
+relax loader failure paths and kernel version gates so bpf programs fail non-fatally on kernels without usable eBPF.
 ---
- loader/bpfloader.rs | 26 ++++++++++++++++++--------
- 1 file changed, 18 insertions(+), 8 deletions(-)
+ loader/Loader.cpp   |  2 --
+ loader/bpfloader.rs | 30 ++++++++++++++++++++----------
+ 2 files changed, 20 insertions(+), 12 deletions(-)
 
+diff --git a/loader/Loader.cpp b/loader/Loader.cpp
+index 36a3aa9..94bd7cd 100644
+--- a/loader/Loader.cpp
++++ b/loader/Loader.cpp
+@@ -427,8 +427,6 @@ void vendorBpfLoader() {
+         ALOGE("If this triggers randomly, you might be hitting some memory allocation "
+               "problems or startup script race.");
+         ALOGE("--- DO NOT EXPECT SYSTEM TO BOOT SUCCESSFULLY ---");
+-        sleep(20);
+-        exit(121);
+     }
+ 
+     const char* args[] = {"/apex/com.android.tethering/bin/netbpfload", "done", NULL};
 diff --git a/loader/bpfloader.rs b/loader/bpfloader.rs
-index e7a3234..00af245 100644
+index e7a3234..457b063 100644
 --- a/loader/bpfloader.rs
 +++ b/loader/bpfloader.rs
 @@ -154,6 +154,7 @@ fn libbpf_print(level: PrintLevel, mut msg: String) {
@@ -78,6 +92,18 @@ index e7a3234..00af245 100644
  
      for mut map in loaded_file.maps_mut() {
          let mut desc_found = false;
+@@ -937,9 +947,9 @@ fn load_libbpf_progs() {
+     for file_desc in file_vec {
+         if let Err(e) = libbpf_worker(&file_desc, kvers, is_user) {
+             if file_desc.critical {
+-                panic!("Error when loading {0}: {e}", file_desc.filename);
++                error!("'critical' Error when loading {0}: {e}\n", file_desc.filename);
+             } else {
+-                error!("Error when loading {0}: {e}", file_desc.filename);
++                error!("Error when loading {0}: {e}\n", file_desc.filename);
+             }
+         };
+     }
 @@ -966,7 +976,7 @@ fn main() {
      info!("Loading legacy BPF progs");
  

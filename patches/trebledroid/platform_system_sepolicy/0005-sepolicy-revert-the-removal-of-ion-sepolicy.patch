@@ -1,7 +1,7 @@
 From 5fee26699771d1923016cfafab9a10792183b0de Mon Sep 17 00:00:00 2001
 From: "Christopher A. Williamson" <contact@chrisaw.io>
 Date: Fri, 2 Oct 2026 10:00:06 +0100
-Subject: [PATCH 5/6] sepolicy: revert the removal of ion sepolicy
+Subject: [PATCH 5/7] sepolicy: revert the removal of ion sepolicy
 
 aosp dropped /dev/ion from platform policy ("Remove ION sepolicy",
 9b2d37dc22ca), but legacy vendors on kernels without dma-buf heaps still

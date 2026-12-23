@@ -8,8 +8,8 @@ This partially reverts commit c058cac051ab083dc7fb7ea6aa85699110b2e9bf.
 * Needed by Spreadtrum IMS
 ---
  core/api/current.txt                               |  5 ++
- .../java/android/telephony/TelephonyManager.java   | 57 ++++++++++++++++++++++
- 2 files changed, 62 insertions(+)
+ .../java/android/telephony/TelephonyManager.java   | 62 ++++++++++++++++++++++
+ 2 files changed, 67 insertions(+)
 
 diff --git a/core/api/current.txt b/core/api/current.txt
 index e8077772a..f71ba34e9 100644
@@ -28,10 +28,10 @@ index e8077772a..f71ba34e9 100644
      field public static final int NETWORK_SELECTION_MODE_MANUAL = 2; // 0x2
      field public static final int NETWORK_SELECTION_MODE_UNKNOWN = 0; // 0x0
 diff --git a/telephony/java/android/telephony/TelephonyManager.java b/telephony/java/android/telephony/TelephonyManager.java
-index 996d1832f..58904f4c6 100644
+index 996d1832f..82af2dbc7 100644
 --- a/telephony/java/android/telephony/TelephonyManager.java
 +++ b/telephony/java/android/telephony/TelephonyManager.java
-@@ -3289,6 +3289,63 @@ public class TelephonyManager {
+@@ -3289,6 +3289,68 @@ public class TelephonyManager {
          }
      }
  
@@ -42,17 +42,22 @@ index 996d1832f..58904f4c6 100644
 +     * should be added after the current definitions.
 +     */
 +    /** Unknown network class. */
++    @SuppressLint("UnflaggedApi")
 +    public static final int NETWORK_CLASS_UNKNOWN = 0;
 +    /** Class of broadly defined "2G" networks. */
 +    @UnsupportedAppUsage
++    @SuppressLint("UnflaggedApi")
 +    public static final int NETWORK_CLASS_2_G = 1;
 +    /** Class of broadly defined "3G" networks. */
 +    @UnsupportedAppUsage
++    @SuppressLint("UnflaggedApi")
 +    public static final int NETWORK_CLASS_3_G = 2;
 +    /** Class of broadly defined "4G" networks. */
 +    @UnsupportedAppUsage
++    @SuppressLint("UnflaggedApi")
 +    public static final int NETWORK_CLASS_4_G = 3;
 +    /** Class of broadly defined "5G" networks. */
++    @SuppressLint("UnflaggedApi")
 +    public static final int NETWORK_CLASS_5_G = 4;
 +
 +    /**
@@ -95,7 +100,5 @@ index 996d1832f..58904f4c6 100644
      /**
       * Returns a string representation of the radio technology (network type)
       * currently in use on the device.
-
 -- 
 2.55.0
-

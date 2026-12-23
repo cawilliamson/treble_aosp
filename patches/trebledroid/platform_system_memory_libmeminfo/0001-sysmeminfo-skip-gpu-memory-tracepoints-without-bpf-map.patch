@@ -1,0 +1,45 @@
+From f58def5ddebd397c1fedf0403087318e916c599c Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Tue, 24 Mar 2026 12:30:00 +0000
+Subject: [PATCH] sysmeminfo: skip gpu memory tracepoints without a bpf map
+
+ReadPerProcessGpuMem/ReadProcessGpuUsageKb construct a BpfMapRO whose
+constructor aborts when the gpuMem tracepoint map is absent, which is the
+case on kernels without the gpuMem BPF program. Check the map path first
+and skip gpu memory accounting instead of aborting.
+---
+ sysmeminfo.cpp | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/sysmeminfo.cpp b/sysmeminfo.cpp
+index eb4fb33..af48123 100644
+--- a/sysmeminfo.cpp
++++ b/sysmeminfo.cpp
+@@ -443,6 +443,12 @@ bool ReadPerProcessGpuMem([[maybe_unused]] std::unordered_map<uint32_t, uint64_t
+ #if defined(__ANDROID__) && !defined(__ANDROID_APEX__) && !defined(__ANDROID_VNDK__)
+     static constexpr const char kBpfGpuMemTotalMap[] = "/sys/fs/bpf/map_gpuMem_gpu_mem_total_map";
+ 
++    // The BpfMapRO constructor abort()s if the map does not exist.
++    if (access(kBpfGpuMemTotalMap, F_OK) != 0) {
++        LOG(ERROR) << "ReadPerProcessGpuMem: GpuMem tracing is disabled in kernel. Skipping!";
++        return false;
++    }
++
+     // Use the read-only wrapper BpfMapRO to properly retrieve the read-only map.
+     auto map = bpf::BpfMapRO<uint64_t, uint64_t>(kBpfGpuMemTotalMap);
+     if (!map.isValid()) {
+@@ -492,6 +498,12 @@ bool ReadProcessGpuUsageKb([[maybe_unused]] uint32_t pid, [[maybe_unused]] uint3
+ #if defined(__ANDROID__) && !defined(__ANDROID_APEX__) && !defined(__ANDROID_VNDK__)
+     static constexpr const char kBpfGpuMemTotalMap[] = "/sys/fs/bpf/map_gpuMem_gpu_mem_total_map";
+ 
++    // The BpfMapRO constructor abort()s if the map does not exist.
++    if (access(kBpfGpuMemTotalMap, F_OK) != 0) {
++        LOG(ERROR) << "ReadProcessGpuUsageKb: GpuMem tracing is disabled in kernel. Skipping!";
++        return false;
++    }
++
+     uint64_t gpu_mem;
+ 
+     // BPF Key [32-bits GPU ID | 32-bits PID]
+-- 
+2.55.0

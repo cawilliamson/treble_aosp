@@ -1,0 +1,164 @@
+From d55df001366414a717c5e49d8f25b0b345472321 Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Tue, 22 Dec 2026 00:00:00 +0000
+Subject: [PATCH 24/24] tolerate legacy vendor kernels, services and configs
+---
+
+ init/service.cpp                  |  6 ++++++
+ init/service_parser.cpp           |  6 ++++--
+ init/ueventd.cpp                  | 34 +++++++++++++++++++++++++++++++++-
+ libprocessgroup/task_profiles.cpp |  6 +++++-
+ libprocessgroup/util/util.cpp     | 32 ++++++++++++++++++++++++++++++++
+ 5 files changed, 80 insertions(+), 4 deletions(-)
+
+diff --git a/init/service.cpp b/init/service.cpp
+index 96ea285..234b95f 100644
+--- a/init/service.cpp
++++ b/init/service.cpp
+@@ -242,6 +242,12 @@ void Service::SetProcessAttributesAndCaps(InterprocessFifo setsid_finished) {
+ 
+     if (!seclabel_.empty()) {
+         if (setexeccon(seclabel_.c_str()) < 0) {
++            if (errno == EINVAL &&
++                (filename_.starts_with("/vendor/") || filename_.starts_with("/odm/"))) {
++                PLOG(ERROR) << "cannot setexeccon('" << seclabel_ << "') for " << name_
++                            << ", skipping";
++                _exit(127);
++            }
+             PLOG(FATAL) << "cannot setexeccon('" << seclabel_ << "') for " << name_;
+         }
+     }
+diff --git a/init/service_parser.cpp b/init/service_parser.cpp
+index 9cac5d9..f2afd38 100644
+--- a/init/service_parser.cpp
++++ b/init/service_parser.cpp
+@@ -674,8 +674,10 @@ Result<void> ServiceParser::EndSection() {
+     }
+ 
+     if (service_->proc_attr_.parsed_uid == std::nullopt) {
+-        if (kAlwaysErrorUserRoot ||
+-            android::base::GetIntProperty("ro.vendor.api_level", 0) > 202404) {
++        int vndk_version = android::base::GetIntProperty("ro.vndk.version", 0);
++        bool legacy_vendor = vndk_version > 0 && vndk_version < __ANDROID_API_S__;
++        if (!legacy_vendor && (kAlwaysErrorUserRoot ||
++                               android::base::GetIntProperty("ro.vendor.api_level", 0) > 202404)) {
+             return Error() << "No user specified for service '" << service_->name()
+                            << "', so it would have been root.";
+         } else {
+diff --git a/init/ueventd.cpp b/init/ueventd.cpp
+index 3dccd51..42bf274 100644
+--- a/init/ueventd.cpp
++++ b/init/ueventd.cpp
+@@ -130,7 +130,39 @@ static UeventdConfiguration GetConfiguration() {
+         return ParseConfig({"/system/etc/ueventd.rc", "/vendor/etc/ueventd.rc"});
+     }
+ 
+-    return ParseConfig({"/system/etc/ueventd.rc"});
++    auto hardware = android::base::GetProperty("ro.hardware", "");
++
++    struct LegacyPathInfo {
++        std::string legacy_path;
++        std::string preferred;
++    };
++    std::vector<LegacyPathInfo> legacy_paths{
++            {"/vendor/ueventd.rc", "/vendor/etc/ueventd.rc"},
++            {"/odm/ueventd.rc", "/odm/etc/ueventd.rc"},
++            {"/ueventd." + hardware + ".rc", "another ueventd.rc file"}};
++
++    std::vector<std::string> canonical{"/system/etc/ueventd.rc"};
++
++    if (android::base::GetIntProperty("ro.product.first_api_level", 10000) < __ANDROID_API_T__) {
++        // restored for the gsi: vendors targeting api 30 and below keep their device
++        // permission rules in these legacy locations, and without them device nodes
++        // never receive the ownership/mode settings required by vendor services
++        for (const auto& info : legacy_paths) {
++            canonical.push_back(info.legacy_path);
++        }
++    } else {
++        // Warn if newer device is using legacy paths.
++        for (const auto& info : legacy_paths) {
++            if (access(info.legacy_path.c_str(), F_OK) == 0) {
++                LOG(FATAL_WITHOUT_ABORT)
++                        << "Legacy ueventd configuration file detected and will not be parsed: "
++                        << info.legacy_path << ". Please move your configuration to "
++                        << info.preferred << " instead.";
++            }
++        }
++    }
++
++    return ParseConfig(canonical);
+ }
+ 
+ void main_loop(const UeventListener& uevent_listener,
+diff --git a/libprocessgroup/task_profiles.cpp b/libprocessgroup/task_profiles.cpp
+index 0d10854..a2a0e33 100644
+--- a/libprocessgroup/task_profiles.cpp
++++ b/libprocessgroup/task_profiles.cpp
+@@ -1050,10 +1050,14 @@ bool TaskProfiles::Load(const CgroupMap& cg_map, const std::string& file_name) {
+                 if (controller.HasValue()) {
+                     if (controller.version() == 1) {
+                         profile->Add(std::make_unique<SetCgroupAction>(controller, path));
+-                    } else {
++                    } else if (controller.IsUsable()) {
+                         LOG(WARNING) << "A JoinCgroup action in the " << profile_name
+                                      << " profile is used for controller " << controller_name
+                                      << " in the cgroup v2 hierarchy and will be ignored";
++                    } else {
++                        LOG(VERBOSE) << "A JoinCgroup action in the " << profile_name
++                                     << " profile is used for controller " << controller_name
++                                     << " in the cgroup v2 hierarchy and will be ignored";
+                     }
+                 } else {
+                     LOG(WARNING) << "JoinCgroup: controller " << controller_name << " is not found";
+diff --git a/libprocessgroup/util/util.cpp b/libprocessgroup/util/util.cpp
+index e6e7d89..d847fae 100644
+--- a/libprocessgroup/util/util.cpp
++++ b/libprocessgroup/util/util.cpp
+@@ -232,11 +232,43 @@ bool ReadDescriptors(CgroupDescriptorMap* descriptors) {
+     return true;
+ }
+ 
++static bool HasControllerToken(std::string_view controllers, std::string_view target) {
++    size_t pos = 0;
++    while (pos < controllers.size()) {
++        pos = controllers.find_first_not_of(" \t\r\n", pos);
++        if (pos == std::string_view::npos) break;
++        size_t end = controllers.find_first_of(" \t\r\n", pos);
++        if (controllers.substr(pos, end - pos) == target) {
++            return true;
++        }
++        if (end == std::string_view::npos) break;
++        pos = end;
++    }
++    return false;
++}
++
+ bool ActivateControllers(const std::string& path, const CgroupDescriptorMap& descriptors) {
++    std::optional<std::string> available_controllers;
++    bool controllers_read_attempted = false;
++
+     for (const auto& [name, descriptor] : descriptors) {
+         const uint32_t flags = descriptor.controller()->flags();
+ 
+         if (flags & CGROUPRC_CONTROLLER_FLAG_NEEDS_ACTIVATION) {
++            if (flags & CGROUPRC_CONTROLLER_FLAG_OPTIONAL) {
++                if (!controllers_read_attempted) {
++                    controllers_read_attempted = true;
++                    std::string content;
++                    if (android::base::ReadFileToString(StrCat(path, "/cgroup.controllers"),
++                                                        &content)) {
++                        available_controllers = std::move(content);
++                    }
++                }
++                if (available_controllers &&
++                    !HasControllerToken(*available_controllers, descriptor.controller()->name())) {
++                    continue;
++                }
++            }
+             std::string str = StrCat("+", descriptor.controller()->name());
+             if (!android::base::WriteStringToFile(str, StrCat(path, "/cgroup.subtree_control"))) {
+                 if (flags & CGROUPRC_CONTROLLER_FLAG_OPTIONAL) {
+
+-- 
+2.55.0
+

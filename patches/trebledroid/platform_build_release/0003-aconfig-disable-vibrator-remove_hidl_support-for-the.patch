@@ -1,0 +1,28 @@
+From 0aa31bacfc8f83a7010c3d1d391282993380c529 Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Thu, 24 Dec 2026 17:18:23 +0000
+Subject: [PATCH 3/3] aconfig: disable vibrator remove_hidl_support for the gsi
+
+keep legacy hidl 1.0-1.3 vibrator hals working on gsi by disabling android.os.vibrator.remove_hidl_support in cp2a.
+
+Change-Id: Idb0535655417992609678bb8f145561195ceb26b
+---
+ .../remove_hidl_support_flag_values.textproto               | 6 ++++++
+ 1 file changed, 6 insertions(+)
+ create mode 100644 aconfig/cp2a/android.os.vibrator/remove_hidl_support_flag_values.textproto
+
+diff --git a/aconfig/cp2a/android.os.vibrator/remove_hidl_support_flag_values.textproto b/aconfig/cp2a/android.os.vibrator/remove_hidl_support_flag_values.textproto
+new file mode 100644
+index 00000000..2d97770f
+--- /dev/null
++++ b/aconfig/cp2a/android.os.vibrator/remove_hidl_support_flag_values.textproto
+@@ -0,0 +1,6 @@
++flag_value {
++  package: "android.os.vibrator"
++  name: "remove_hidl_support"
++  state: DISABLED
++  permission: READ_ONLY
++}
+-- 
+2.56.1
+

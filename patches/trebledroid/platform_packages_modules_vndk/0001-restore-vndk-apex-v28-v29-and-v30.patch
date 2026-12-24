@@ -1,0 +1,44 @@
+From ffba8f81bf29dbfb129eca72911a9693ca4007ce Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Thu, 24 Dec 2026 17:12:04 +0000
+Subject: [PATCH] restore vndk apex v28, v29 and v30
+
+restore vndk v28, v29 and v30 apex definitions removed upstream so the gsi keeps supporting android 9-11 vendor partitions.
+
+Change-Id: Ib4418f9dbcc33bfdc4b24a78ab5bb9f115938d1d
+---
+ apex/Android.bp | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/apex/Android.bp b/apex/Android.bp
+index baf8d19..9151ceb 100644
+--- a/apex/Android.bp
++++ b/apex/Android.bp
+@@ -63,3 +63,24 @@ apex_vndk {
+     vndk_version: "31",
+     system_ext_specific: true,
+ }
++
++apex_vndk {
++    name: "com.android.vndk.v30",
++    defaults: ["vndk-apex-defaults"],
++    vndk_version: "30",
++    system_ext_specific: true,
++}
++
++apex_vndk {
++    name: "com.android.vndk.v29",
++    defaults: ["vndk-apex-defaults"],
++    vndk_version: "29",
++    system_ext_specific: true,
++}
++
++apex_vndk {
++    name: "com.android.vndk.v28",
++    defaults: ["vndk-apex-defaults"],
++    vndk_version: "28",
++    system_ext_specific: true,
++}
+-- 
+2.56.1
+

@@ -1,0 +1,285 @@
+From ebc0261c824a9f3e4dc6b9b66283d4dbab4dc9ad Mon Sep 17 00:00:00 2001
+From: Langsdorff <131063968+clangsdorff@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 22:27:04 +0000
+Subject: [PATCH 21/21] surfaceflinger: report the first frame presented after
+ display power on
+
+mtk panels finish their enable sequence on the first frame after power on and drop backlight writes that land before it. the brightness that display manager sets right after the power mode change is lost, so the screen stays black on wake while touch and the system keep working.
+
+remember displays turned on from off and send a new display event once the present fence of their next frame signals. it is on by default on mtk and persist.sys.phh.backlight_reapply_on_wake overrides it.
+
+Change-Id: I527fe2e27d03092801f11e1df07f5d0ff760f18d
+---
+ libs/gui/DisplayEventDispatcher.cpp           |  3 ++
+ libs/gui/include/gui/DisplayEventDispatcher.h |  2 +
+ libs/gui/include/gui/DisplayEventReceiver.h   |  1 +
+ .../surfaceflinger/Scheduler/EventThread.cpp  | 24 +++++++++++
+ .../surfaceflinger/Scheduler/EventThread.h    |  4 ++
+ .../surfaceflinger/Scheduler/Scheduler.cpp    |  4 ++
+ services/surfaceflinger/Scheduler/Scheduler.h |  1 +
+ services/surfaceflinger/SurfaceFlinger.cpp    | 42 +++++++++++++++++++
+ services/surfaceflinger/SurfaceFlinger.h      |  3 ++
+ .../tests/unittests/mock/MockEventThread.h    |  1 +
+ 10 files changed, 85 insertions(+)
+
+diff --git a/libs/gui/DisplayEventDispatcher.cpp b/libs/gui/DisplayEventDispatcher.cpp
+index 0ae192a..83c0411 100644
+--- a/libs/gui/DisplayEventDispatcher.cpp
++++ b/libs/gui/DisplayEventDispatcher.cpp
+@@ -220,6 +220,9 @@ bool DisplayEventDispatcher::processPendingEvents(nsecs_t* outTimestamp,
+                 case DisplayEventType::DISPLAY_EVENT_MODE_REJECTION:
+                     dispatchModeRejected(ev.header.displayId, ev.modeRejection.modeId);
+                     break;
++                case DisplayEventType::DISPLAY_EVENT_POWER_ON_FRAME_PRESENTED:
++                    dispatchPowerOnFramePresented(ev.header.displayId);
++                    break;
+             }
+         }
+     }
+diff --git a/libs/gui/include/gui/DisplayEventDispatcher.h b/libs/gui/include/gui/DisplayEventDispatcher.h
+index 8adaa5d..13d5307 100644
+--- a/libs/gui/include/gui/DisplayEventDispatcher.h
++++ b/libs/gui/include/gui/DisplayEventDispatcher.h
+@@ -72,6 +72,8 @@ private:
+ 
+     virtual void dispatchModeRejected(PhysicalDisplayId displayId, int32_t modeId) = 0;
+ 
++    virtual void dispatchPowerOnFramePresented(PhysicalDisplayId) {}
++
+     bool processPendingEvents(nsecs_t* outTimestamp, PhysicalDisplayId* outDisplayId,
+                               uint32_t* outCount, VsyncEventData* outVsyncEventData);
+ 
+diff --git a/libs/gui/include/gui/DisplayEventReceiver.h b/libs/gui/include/gui/DisplayEventReceiver.h
+index 3b29656..988af55 100644
+--- a/libs/gui/include/gui/DisplayEventReceiver.h
++++ b/libs/gui/include/gui/DisplayEventReceiver.h
+@@ -64,6 +64,7 @@ enum class DisplayEventType : uint32_t {
+     DISPLAY_EVENT_NULL = fourcc('n', 'u', 'l', 'l'),
+     DISPLAY_EVENT_FRAME_RATE_OVERRIDE = fourcc('r', 'a', 't', 'e'),
+     DISPLAY_EVENT_HDCP_LEVELS_CHANGE = fourcc('h', 'd', 'c', 'p'),
++    DISPLAY_EVENT_POWER_ON_FRAME_PRESENTED = fourcc('p', 'o', 'f', 'p'),
+ };
+ 
+ // ----------------------------------------------------------------------------
+diff --git a/services/surfaceflinger/Scheduler/EventThread.cpp b/services/surfaceflinger/Scheduler/EventThread.cpp
+index e92df5c..4c4b34c 100644
+--- a/services/surfaceflinger/Scheduler/EventThread.cpp
++++ b/services/surfaceflinger/Scheduler/EventThread.cpp
+@@ -110,6 +110,9 @@ std::string toString(const DisplayEventReceiver::Event& event) {
+                                 to_string(event.header.displayId).c_str(),
+                                 event.hdcpLevelsChange.connectedLevel,
+                                 event.hdcpLevelsChange.maxLevel);
++        case DisplayEventType::DISPLAY_EVENT_POWER_ON_FRAME_PRESENTED:
++            return StringPrintf("PowerOnFramePresented{displayId=%s}",
++                                to_string(event.header.displayId).c_str());
+         case DisplayEventType::DISPLAY_EVENT_MODE_REJECTION:
+             return StringPrintf("ModeRejected{displayId=%s, modeId=%u}",
+                                 to_string(event.header.displayId).c_str(),
+@@ -214,6 +217,17 @@ DisplayEventReceiver::Event makeHdcpLevelsChange(PhysicalDisplayId displayId,
+     };
+ }
+ 
++DisplayEventReceiver::Event makePowerOnFramePresented(PhysicalDisplayId displayId) {
++    return DisplayEventReceiver::Event{
++            .header =
++                    DisplayEventReceiver::Event::Header{
++                            .type = DisplayEventType::DISPLAY_EVENT_POWER_ON_FRAME_PRESENTED,
++                            .displayId = displayId,
++                            .timestamp = systemTime(),
++                    },
++    };
++}
++
+ DisplayEventReceiver::Event makeModeRejection(PhysicalDisplayId displayId, DisplayModeId modeId) {
+     return DisplayEventReceiver::Event{
+             .header =
+@@ -523,6 +537,13 @@ void EventThread::onHdcpLevelsChanged(PhysicalDisplayId displayId, int32_t conne
+     mCondition.notify_all();
+ }
+ 
++void EventThread::onPowerOnFramePresented(PhysicalDisplayId displayId) {
++    std::lock_guard<std::mutex> lock(mMutex);
++
++    mPendingEvents.push_back(makePowerOnFramePresented(displayId));
++    mCondition.notify_all();
++}
++
+ void EventThread::onModeRejected(PhysicalDisplayId displayId, DisplayModeId modeId) {
+     std::lock_guard<std::mutex> lock(mMutex);
+ 
+@@ -665,6 +686,9 @@ bool EventThread::shouldConsumeEvent(const DisplayEventReceiver::Event& event,
+         case DisplayEventType::DISPLAY_EVENT_HDCP_LEVELS_CHANGE:
+             return true;
+ 
++        case DisplayEventType::DISPLAY_EVENT_POWER_ON_FRAME_PRESENTED:
++            return true;
++
+         case DisplayEventType::DISPLAY_EVENT_MODE_AND_FRAME_RATE_CHANGE:
+             [[fallthrough]];
+         case DisplayEventType::DISPLAY_EVENT_SUPPORTED_REFRESH_RATE:
+diff --git a/services/surfaceflinger/Scheduler/EventThread.h b/services/surfaceflinger/Scheduler/EventThread.h
+index ecdce69..31b52a1 100644
+--- a/services/surfaceflinger/Scheduler/EventThread.h
++++ b/services/surfaceflinger/Scheduler/EventThread.h
+@@ -143,6 +143,8 @@ public:
+ 
+     virtual void onHdcpLevelsChanged(PhysicalDisplayId displayId, int32_t connectedLevel,
+                                      int32_t maxLevel) = 0;
++
++    virtual void onPowerOnFramePresented(PhysicalDisplayId displayId) = 0;
+ };
+ 
+ struct IEventThreadCallback {
+@@ -204,6 +206,8 @@ public:
+     void onHdcpLevelsChanged(PhysicalDisplayId displayId, int32_t connectedLevel,
+                              int32_t maxLevel) override;
+ 
++    void onPowerOnFramePresented(PhysicalDisplayId displayId) override;
++
+ private:
+     friend EventThreadTest;
+ 
+diff --git a/services/surfaceflinger/Scheduler/Scheduler.cpp b/services/surfaceflinger/Scheduler/Scheduler.cpp
+index a4c9413..c698847 100644
+--- a/services/surfaceflinger/Scheduler/Scheduler.cpp
++++ b/services/surfaceflinger/Scheduler/Scheduler.cpp
+@@ -808,6 +808,10 @@ void Scheduler::onHdcpLevelsChanged(PhysicalDisplayId displayId, int32_t connect
+     mEventThread->onHdcpLevelsChanged(displayId, connectedLevel, maxLevel);
+ }
+ 
++void Scheduler::onPowerOnFramePresented(PhysicalDisplayId displayId) {
++    mEventThread->onPowerOnFramePresented(displayId);
++}
++
+ #pragma clang diagnostic push
+ #pragma clang diagnostic ignored "-Wunused-value" // b/369277774
+ bool Scheduler::updatePolicyContentRequirements(DisplayIdVariant displayId,
+diff --git a/services/surfaceflinger/Scheduler/Scheduler.h b/services/surfaceflinger/Scheduler/Scheduler.h
+index 2760ac4..cfa4068 100644
+--- a/services/surfaceflinger/Scheduler/Scheduler.h
++++ b/services/surfaceflinger/Scheduler/Scheduler.h
+@@ -217,6 +217,7 @@ public:
+     void omitVsyncDispatching(bool) REQUIRES(kMainThreadContext);
+ 
+     void onHdcpLevelsChanged(PhysicalDisplayId, int32_t, int32_t);
++    void onPowerOnFramePresented(PhysicalDisplayId);
+ 
+     // Modifies work duration in the event thread.
+     void setDuration(std::chrono::nanoseconds workDuration, std::chrono::nanoseconds readyDuration);
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index 8978412..faaef7d 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -4150,6 +4150,10 @@ void SurfaceFlinger::onCompositionPresented(
+             const auto physicalId = *physicalIdOpt;
+             auto presentFence = getHwComposer().getPresentFence(physicalId);
+ 
++            if (!mPowerOnFramePending.empty() && presentFence->isValid()) {
++                notifyPowerOnFramePresented(physicalId, presentFence);
++            }
++
+             if (id == pacesetterId) {
+                 mTransactionCallbackInvoker.addPresentFence(presentFence);
+             }
+@@ -4207,6 +4211,10 @@ void SurfaceFlinger::onCompositionPresented(
+ 
+             auto presentFence = getHwComposer().getPresentFence(physicalId);
+ 
++            if (!mPowerOnFramePending.empty() && presentFence->isValid()) {
++                notifyPowerOnFramePresented(physicalId, presentFence);
++            }
++
+             if (auto fenceTime = targeter->setPresentFence(std::move(presentFence));
+                 fenceTime->isValid()) {
+                 presentFences.try_emplace(physicalId, std::move(fenceTime));
+@@ -6949,6 +6957,33 @@ void SurfaceFlinger::finalizePhysicalDisplayPowerMode(const sp<DisplayDevice>& d
+     }
+ }
+ 
++static bool powerOnFramePresentedEnabled() {
++    const std::string hardware = base::GetProperty("ro.hardware", "");
++    const std::string board = base::GetProperty("ro.board.platform", "");
++    const bool isMtk = hardware.starts_with("mt") || board.starts_with("mt") ||
++            hardware.find("mtk") != std::string::npos || board.find("mtk") != std::string::npos;
++    return base::GetBoolProperty("persist.sys.phh.backlight_reapply_on_wake", isMtk);
++}
++
++void SurfaceFlinger::notifyPowerOnFramePresented(PhysicalDisplayId displayId,
++                                                 const sp<Fence>& presentFence) {
++    const auto it = std::find(mPowerOnFramePending.begin(), mPowerOnFramePending.end(), displayId);
++    if (it == mPowerOnFramePending.end()) {
++        return;
++    }
++    mPowerOnFramePending.erase(it);
++
++    // mtk panels drop backlight writes that land before the first frame after power on.
++    std::thread([this, displayId, presentFence] {
++        if (presentFence->waitForever("powerOnFramePresented") != NO_ERROR) {
++            return;
++        }
++        static_cast<void>(mScheduler->schedule([this, displayId]() {
++            mScheduler->onPowerOnFramePresented(displayId);
++        }));
++    }).detach();
++}
++
+ std::pair<ftl::Future<status_t>, std::optional<ftl::FinalizerStd>>
+ SurfaceFlinger::setPhysicalDisplayPowerModeAsync(const sp<DisplayDevice>& display,
+                                                  hal::PowerMode mode) {
+@@ -7015,6 +7050,12 @@ SurfaceFlinger::setPhysicalDisplayPowerModeAsync(const sp<DisplayDevice>& displa
+                         // Hardware op completed, set to new mode for good.
+                         finalizePhysicalDisplayPowerMode(display, mode, "powerModeFinalizer");
+                     }
++                    if ((mode == hal::PowerMode::ON || mode == hal::PowerMode::DOZE) &&
++                        powerOnFramePresentedEnabled() &&
++                        std::find(mPowerOnFramePending.begin(), mPowerOnFramePending.end(),
++                                  displayId) == mPowerOnFramePending.end()) {
++                        mPowerOnFramePending.push_back(displayId);
++                    }
+                     if (mode != hal::PowerMode::DOZE_SUSPEND) {
+                         if (const auto vsyncSchedule = mScheduler->getVsyncSchedule(displayId)) {
+                             const bool enable = vsyncSchedule->getPendingHardwareVsyncState();
+@@ -7035,6 +7076,7 @@ SurfaceFlinger::setPhysicalDisplayPowerModeAsync(const sp<DisplayDevice>& displa
+         const bool currentModeNotDozeSuspend = (currentMode != hal::PowerMode::DOZE_SUSPEND);
+         // Turn off the display
+         mScheduler->setModeChangePending(displayId, false);
++        std::erase(mPowerOnFramePending, displayId);
+ 
+         if (displayId == mFrontInternalDisplayId) {
+             if (const auto display = findFrontInternalDisplay()) {
+diff --git a/services/surfaceflinger/SurfaceFlinger.h b/services/surfaceflinger/SurfaceFlinger.h
+index bc7ce42..453e4a3 100644
+--- a/services/surfaceflinger/SurfaceFlinger.h
++++ b/services/surfaceflinger/SurfaceFlinger.h
+@@ -1209,6 +1209,8 @@ private:
+             nsecs_t presentStartTime,
+             const std::vector<std::shared_ptr<compositionengine::Output>>& outputs)
+             REQUIRES(kMainThreadContext);
++    void notifyPowerOnFramePresented(PhysicalDisplayId, const sp<Fence>& presentFence)
++            REQUIRES(kMainThreadContext);
+ 
+     /*
+      * Display management
+@@ -1708,6 +1710,7 @@ private:
+     std::atomic_bool mPowerHintSessionEnabled;
+     std::atomic_int mPowerModeInProgressCount{0};
+     std::atomic_bool mPowerModeChangeInProgress{false};
++    std::vector<PhysicalDisplayId> mPowerOnFramePending GUARDED_BY(kMainThreadContext);
+     // Whether a display should be turned on when initialized
+     bool mSkipPowerOnForQuiescent;
+ 
+diff --git a/services/surfaceflinger/tests/unittests/mock/MockEventThread.h b/services/surfaceflinger/tests/unittests/mock/MockEventThread.h
+index afe4243..831dabc 100644
+--- a/services/surfaceflinger/tests/unittests/mock/MockEventThread.h
++++ b/services/surfaceflinger/tests/unittests/mock/MockEventThread.h
+@@ -57,6 +57,7 @@ public:
+     MOCK_METHOD(void, onHdcpLevelsChanged,
+                 (PhysicalDisplayId displayId, int32_t connectedLevel, int32_t maxLevel),
+                 (override));
++    MOCK_METHOD(void, onPowerOnFramePresented, (PhysicalDisplayId displayId), (override));
+ };
+ 
+ } // namespace android::mock
+-- 
+2.56.1
+

@@ -1,0 +1,33 @@
+From 01a62cadbfa0b5bac048a6da14131581f34d9683 Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Thu, 24 Dec 2026 22:27:35 +0000
+Subject: [PATCH 2/2] apexd: disable erofs file-backed mount probe by default on
+ gsi
+
+a17-qpr2 probes file-backed apex mounting by mounting empty_erofs.img with fsoffset=0 whenever ro.boot.veritymode=enforcing. keep file-backed mount opt-in via apexd.config.file_backed_mount so older or quirky vendor erofs drivers are never probed at boot.
+
+Change-Id: Ib4e8651581feab2b09d5fec56273ffe9f887b8e4
+---
+ apexd/apexd_mount.cpp | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/apexd/apexd_mount.cpp b/apexd/apexd_mount.cpp
+index 6edfa6a..8d41fbc 100644
+--- a/apexd/apexd_mount.cpp
++++ b/apexd/apexd_mount.cpp
+@@ -76,6 +76,12 @@ bool GetFileBackedMountEnabled() {
+            android::base::ParseBoolResult::kTrue;
+   }
+ 
++  // on gsi boots, probing erofs fsoffset=0 against arbitrary vendor kernels is
++  // unsafe; keep file-backed mount opt-in via apexd.config.file_backed_mount.
++  LOG(INFO) << "File-backed mount is disabled by default on GSI";
++  android::base::SetProperty(kFileBackedMountRuntimeProp, "false");
++  return false;
++
+   // TODO(b/469875222): support 16k kernel
+   // Check if page size is 4k. If not, file-backed mount is currently not
+   // supported.
+-- 
+2.56.1
+

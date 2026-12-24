@@ -1,7 +1,7 @@
 From 54fbe223f9859537cd546fe5db3160fb8916c2ea Mon Sep 17 00:00:00 2001
 From: "Christopher A. Williamson" <contact@chrisaw.io>
 Date: Tue, 22 Dec 2026 00:00:00 +0000
-Subject: [PATCH 11/20] gpuservice: tolerate kernels without bpf or tracepoint support
+Subject: [PATCH 11/21] gpuservice: tolerate kernels without bpf or tracepoint support
 
 skip bpf mem/gpu tracepoint polling when the kernel lacks bpf or the required tracepoints instead of stalling or aborting.
 ---

@@ -1,7 +1,7 @@
 From 6d195d9346a76d84cbe1ee5b0e862e606370d46f Mon Sep 17 00:00:00 2001
 From: "Christopher A. Williamson" <contact@chrisaw.io>
 Date: Tue, 22 Dec 2026 00:00:00 +0000
-Subject: [PATCH 3/4] netd: tolerate bpf-less and legacy kernels
+Subject: [PATCH 3/5] netd: tolerate bpf-less and legacy kernels
 
 avoid fatal exits when bpf/cgroup setup fails and prevent netd/zygote restart loops on legacy kernels.
 ---

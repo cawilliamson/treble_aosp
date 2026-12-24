@@ -1,7 +1,7 @@
 From 422ad6498811af4dd1e7da9286cc1ea43afe8ba4 Mon Sep 17 00:00:00 2001
 From: "Christopher A. Williamson" <contact@chrisaw.io>
 Date: Tue, 22 Dec 2026 00:00:00 +0000
-Subject: [PATCH 62/62] voiceinteraction: disable assistant screenshot on kernels below 4.14
+Subject: [PATCH 62/67] voiceinteraction: disable assistant screenshot on kernels below 4.14
 ---
 
  .../VoiceInteractionSessionConnection.java         | 23 ++++++++++++++++++++++

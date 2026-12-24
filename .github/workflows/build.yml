@@ -403,7 +403,7 @@ jobs:
         run: |
           TAG="${ANDROID_VERSION}-${BUILD_NUMBER}"
           cd /mnt/src/out
-          img="RestlessOS-arm64-ab-${TAG}.img"
+          img="AOSP-arm64-ab-${TAG}.img"
           mv -v system.img "${img}"
           erofs=""
           if [ -f system-erofs.img ]; then
@@ -413,11 +413,11 @@ jobs:
           mkdir -p zsync
           zsyncmake -o "zsync/${img}.zsync" -u "${img}" -v "${img}"
           cp -v "${img}" "zsync/${img}"
-          sha512sum "${img}" ${erofs:+"${erofs}"} > "RestlessOS-arm64-ab-${TAG}.sha512sum"
+          sha512sum "${img}" ${erofs:+"${erofs}"} > "AOSP-arm64-ab-${TAG}.sha512sum"
           xz --best --compress --memlimit-compress=0 --threads=0 -v "${img}" ${erofs:+"${erofs}"}
-          sha512sum "${img}.xz" ${erofs:+"${erofs}.xz"} >> "RestlessOS-arm64-ab-${TAG}.sha512sum"
+          sha512sum "${img}.xz" ${erofs:+"${erofs}.xz"} >> "AOSP-arm64-ab-${TAG}.sha512sum"
           echo "version_tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "release_name=RestlessOS-ab-${TAG}" >> "$GITHUB_OUTPUT"
+          echo "release_name=AOSP-ab-${TAG}" >> "$GITHUB_OUTPUT"
       - name: Generate changelog
         run: |
           TAG="${{ steps.compress.outputs.version_tag }}"
@@ -436,7 +436,7 @@ jobs:
         with:
           tag: ${{ steps.compress.outputs.version_tag }}
           commit: ${{ github.sha }}
-          name: "RestlessOS ${{ steps.compress.outputs.version_tag }}"
+          name: "AOSP ${{ steps.compress.outputs.version_tag }}"
           bodyFile: /mnt/src/out/CHANGELOG.md
           artifacts: "/mnt/src/out/*.img.xz,/mnt/src/out/*.sha512sum"
           prerelease: ${{ github.event.inputs.pre_release == 'true' }}

@@ -9,7 +9,7 @@ assignees: ""
 ## Your current device vendor & name
 -
 
-## Version number downloaded (RestlessOS XXXXXXX)
+## Version number downloaded (AOSP XXXXXXX)
 -
 
 ## What happened

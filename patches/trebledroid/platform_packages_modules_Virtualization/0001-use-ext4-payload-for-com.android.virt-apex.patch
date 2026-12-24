@@ -1,0 +1,30 @@
+From bb7c525da692a5ecf447841785d66bf1ef01d1ed Mon Sep 17 00:00:00 2001
+From: "Christopher A. Williamson" <contact@chrisaw.io>
+Date: Thu, 24 Dec 2026 17:16:23 +0000
+Subject: [PATCH] use ext4 payload for com.android.virt apex
+
+com.android.virt is mounted by apexd-bootstrap (reboot_on_failure); an erofs big-pcluster payload bootloops legacy vendor kernels lacking erofs or big_pcluster support. fall back to the default ext4 payload used by all other apexes.
+
+Change-Id: Ida745ba4df9251b33ef1ba814729b04691bae05b
+---
+ build/apex/Android.bp | 4 ----
+ 1 file changed, 4 deletions(-)
+
+diff --git a/build/apex/Android.bp b/build/apex/Android.bp
+index a862e06..edec8b5 100644
+--- a/build/apex/Android.bp
++++ b/build/apex/Android.bp
+@@ -208,10 +208,6 @@ apex_defaults {
+         default: unset,
+     }),
+ 
+-    payload_fs_type: "erofs",
+-    erofs: {
+-        pcluster_size: 32768,
+-    },
+ }
+ 
+ apex_defaults {
+-- 
+2.56.1
+
